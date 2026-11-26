@@ -1,0 +1,40 @@
+# Keep Git metadata, private files and generated output out of the build context.
+.git
+.gitignore
+.dockerignore
+Dockerfile
+
+# Build outputs
+ipcbench
+ipcbench-asan
+ipcbench-strict
+*.o
+*.so
+*.a
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Generated data, reports and logs
+data/
+results/
+reports/
+logs/
+*.csv
+*.pdf
+*.log
+tmp/
+
+# Editors, OS and local environment
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+.env
+.env.*
+*.pem
+*.key

@@ -1,0 +1,109 @@
+# Provenance
+
+## Origin
+
+RelayBench began as Project 4 of CS 537 (Operating Systems) at the University
+of Wisconsin–Madison, Fall 2026. The coursework implementation consisted of
+`ipcbench.c`, a Makefile, end-to-end and fault-injection tests, a report
+generator, and benchmark data. It was committed to the course-provided
+Git repository in October 2026.
+
+This repository is a separate, standalone continuation. It was started in
+November 2026 from a selective copy of that coursework. It does not contain
+the course repository's Git history.
+
+## What came from where
+
+| Component | Origin | Status |
+|---|---|---|
+| `crc32.c`, `crc32.h` | **Provided by the course staff** as starter code | Included unchanged (see below) |
+| `ipcbench.c` | Coursework implementation | Unchanged from the coursework submission as of M1 |
+| `Makefile` | Coursework implementation | Modified in M1 (see below) |
+| `tests/test.py`, `tests/shortio.c`, `tests/shortio.py` | Coursework implementation | `shortio.c` unchanged. The two Python scripts were modified in M1. |
+| `tests/bounded.py`, `tests/crc_reference.py`, `Dockerfile`, `.dockerignore`, `.gitignore`, `README.md`, `docs/validation.md`, this file | Written for RelayBench | New in M1 |
+
+**M1 changes to coursework files:**
+- **Makefile:** removed the `measure` and `report` targets, which depended on
+  the excluded report generator and historical data layout. Added the
+  `strict`, `crc-test`, `ipcbench-asan` and `sanitize` targets. The default
+  build is unchanged.
+- **`tests/test.py` and `tests/shortio.py`:** every invocation now runs
+  through the bounded process-group harness in `tests/bounded.py`, and
+  `test.py` can test a different binary via the `IPCBENCH` variable. The test
+  cases themselves are unchanged.
+
+No benchmark behavior was changed in M1.
+
+### Course-provided CRC-32 implementation
+
+`crc32.c` and `crc32.h` were supplied by the CS 537 course staff as part of
+the project starter files. The header comment in `crc32.c` describes the file
+as provided to students for use as-is. Neither file contains a copyright
+notice or license. The project owner does not claim ownership of these files.
+
+They are kept byte-for-byte unchanged, to preserve the existing checksum
+implementation, its incremental API and the CRC workload's performance
+characteristics:
+
+```
+2bdb6d714ab114a2b8140a2b13484abfc6a296eabf25f231b6c3be245726f89d  crc32.c
+eb4f83f7a97a13b48e2e78747f1238363db0a2aae1cd1e2dd3b62f061ce771fc  crc32.h
+```
+
+`tests/crc_reference.py` checks their output against Python's `zlib.crc32`,
+an independent implementation.
+
+## Publication permission
+
+The project owner has stated that permission was obtained to publish this
+coursework-derived project and its existing components, including the
+course-provided files. This repository does not include a written
+authorization and does not identify who granted it.
+
+Permission to publish is not an open-source license. In particular, it does
+not give anyone else permission to copy, modify or redistribute the
+course-provided CRC-32 files.
+
+## Use of AI tools
+
+- **Codex (OpenAI):** the report produced for the original coursework
+  submission states that the implementation and measurements were prepared
+  with Codex assistance. No more detailed record of how the work was divided
+  is available.
+- **Claude Code (Anthropic):** used during the standalone continuation.
+  - Wrote a read-only engineering audit of the coursework (M0).
+  - In M1, created this repository from the selected files.
+  - Wrote the bounded test harness, the CRC reference test, the Makefile
+    targets, the Dockerfile and the documentation.
+  - Ran the validation recorded in `docs/validation.md`.
+- **ChatGPT (OpenAI):** technical advisor and milestone reviewer. It wrote
+  the milestone requirements and reviewed the audit results.
+
+The project owner directs the work, reviews each milestone, and authorizes
+commits and publication. Commits in this repository carry the project owner's
+identity, without AI co-author trailers. This file is the record of AI
+involvement.
+
+## Excluded material
+
+The following are deliberately left out of this repository. Where they exist,
+they remain only in the original coursework repository.
+
+- The course repository's Git history and remotes.
+- Assignment instructions, grading rubric and course-provided images.
+- Coursework-specific documentation: the course README, the requirements
+  audit, and code-review preparation notes.
+- The coursework report generator and generated report. These contain
+  course-specific text, and the generator will be rebuilt in a later
+  milestone.
+- Historical benchmark data and validation logs. They were measured under
+  x86-64 binary translation, and they are not republished.
+- Compiled binaries.
+
+## License
+
+This project has no open-source license. The project owner reserves all
+rights in their own contributions. The course-provided CRC-32 files are not
+the project owner's property and stay subject to the terms of their original
+provider. Being able to view this repository does not grant permission to
+copy, modify or redistribute any part of it.

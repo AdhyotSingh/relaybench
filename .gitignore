@@ -1,0 +1,36 @@
+# Build outputs
+/ipcbench
+/ipcbench-asan
+/ipcbench-strict
+*.o
+*.so
+*.a
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Generated benchmark data, reports, logs and temporary output
+/data/
+/results/
+/reports/
+/logs/
+/tmp/
+*.csv
+*.pdf
+*.log
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+
+# Local environment and credentials
+.env
+.env.*
+*.pem
+*.key
