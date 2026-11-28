@@ -195,7 +195,9 @@ surviving service and no output file.
 - the main suites again under ASan/UBSan
 
 `python3 -B tests/analysis_test.py` validates the analysis (7 cases).
-Valgrind runs on translated amd64. Commands and results are recorded in
+GitHub Actions runs the builds, these suites and the analysis tests on
+native Linux amd64 and arm64 runners. Valgrind runs on translated amd64.
+Commands and results are recorded in
 [docs/validation.md](docs/validation.md). Sanitizers and stress tests do
 not establish formal concurrency correctness.
 

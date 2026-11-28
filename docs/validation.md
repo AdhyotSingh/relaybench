@@ -719,3 +719,83 @@ container, exit 0):
 
 **C and runner code:** unchanged since the M5 gate (section 15), so no C
 regression re-run was needed.
+
+## 17. M7: final validation and release [NEW]
+
+**Runner correction** (commit `66be1c3`):
+- `validate_completed()` now rejects a run whose `meta.json` binary hash
+  differs from its campaign manifest. A runner regression test was added;
+  the runner suite now has 20 cases.
+- All ten local campaigns (nine final plus the pilot) pass the stricter
+  check, and no manifest was rewritten.
+- Historical manifests record the original runner, `tools/run_benchmarks.py`
+  at `086f01c` (SHA-256 `ff079a19…6a20`). To validate with that version:
+  `git show 086f01c:tools/run_benchmarks.py > /tmp/rb.py`, then
+  `python3 /tmp/rb.py validate benchmarks/results/<id>`.
+
+**Test-harness corrections** (commit `00cacff`, no product code changed).
+GitHub-hosted runners exposed two assumptions in `tests/peer_failure.py`:
+1. In the forced fork/PDEATHSIG race, the kernel closes a dying process's
+   files before it reparents children and delivers parent-death signals.
+   The service can therefore end through either protective path, the
+   `getppid()` check or SIGKILL from PDEATHSIG, and both are now accepted.
+   The diagnostic is still checked on the `getppid()` path.
+2. The subreaper could collect an earlier run's late zombie. Stragglers are
+   now drained before each run.
+
+**GitHub Actions** (`.github/workflows/ci.yml`; read-only permissions; job
+timeout 45 min; per-step timeouts). Steps:
+- optimized and strict builds
+- a check for fault strings in the benchmark binary
+- `make test`, `make selftest`
+- `tests/analysis_test.py`
+- `make sanitize`
+
+| Run | Commit | Linux amd64 (`ubuntu-24.04`, native) | Linux arm64 (`ubuntu-24.04-arm`, native) |
+|---|---|---|---|
+| [46194270254](https://github.com/AdhyotSingh/relaybench/actions/runs/46194270254) | `527fd06` | failure (sanitizer step: forced-race test) | failure (`make test`: forced-race test) |
+| [46195097442](https://github.com/AdhyotSingh/relaybench/actions/runs/46195097442) | `00cacff` | **success** | **success** |
+
+**Clean-room gate:**
+- **Setup:** a fresh `git clone` of the published repository; `docker build
+  --no-cache -t relaybench-cleanroom .`, which downloaded the digest-pinned
+  base and the Debian packages; arm64; gcc 12.2.0.
+- **Binary:** the rebuilt `ipcbench` has SHA-256 `702fdb0d…8495`, identical
+  to the measured binary.
+- **Suites** (inside the fresh image, all exit 0):
+  - `make strict`
+  - `make test`: CRC 2,917; end-to-end 155; faults 69; protocol 66; copy
+    evidence 2; stale mutation 4; peer failure 32 + 18; output 15;
+    runner 20
+  - `make selftest`: 12
+  - analysis tests: 7
+  - `make sanitize`: 66 + 155 + 57 + 50 + 15
+  - 0 fault strings in `ipcbench`
+- **README commands:** run successfully, and all nine transport/workload
+  combinations completed.
+- **Small campaign** (the pilot configuration, 27 runs, in a temporary
+  results directory):
+  - interrupted with `--max-runs 10`
+  - resumed (17 executed, 10 previously ok)
+  - `validate` (27/27 ok) and `summarize` succeeded
+
+**Raw-data reproduction** (fresh clone at `00cacff`, plus the release
+archive only):
+- The archive checksum verified. Its members are only regular files and
+  directories, with no links, absolute paths or `..`, and only the nine
+  final campaign directories.
+- After extraction, all 495 raw CSVs match `benchmarks/published/*/raw_checksums.sha256`.
+- `tools/analyze.py` regenerated every table, figure and package file, and
+  `git status` reported no differences: the outputs are byte-identical to
+  the published files.
+- No pilot data, private paths or course identifiers appear in the
+  archive.
+
+**Additional amd64 Dockerfile build** (translated, `--platform linux/amd64`,
+built from scratch from the fresh clone; exit 0):
+- gcc 12.2.0; `make test` exited 0 with every suite passing: CRC 2,917,
+  end-to-end 155, faults 69, protocol 66, copy evidence 2, stale mutation 4,
+  peer failure 32 + 18, output 15, runner 20.
+- The amd64 `ipcbench` SHA-256 is `8b3da962…1e9b`. It differs from the
+  arm64 measurement binary, as expected for a different architecture. No
+  measurements were taken with it.

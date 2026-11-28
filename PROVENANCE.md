@@ -79,7 +79,7 @@ No benchmark behavior was changed in M1.
 
 Measurements stay local and are not published in M5.
 
-**M6 changes (local, pending review):**
+**M6 changes (published in commit `a5f893b`):**
 - the analysis tool (`tools/analyze.py`) and its tests
   (`tests/analysis_test.py`)
 - the controlled-placement configurations (`exp-a2`, `exp-b2`, `exp-b3`,
@@ -149,8 +149,23 @@ course-provided CRC-32 files.
   - In M6, wrote the analysis tool, its tests, the figures and the
     documentation, and ran the controlled-placement campaigns and the
     analysis. The interpretations in `docs/results.md` were drafted by
-    Claude Code and are subject to review by the project owner and the
-    milestone reviewer.
+    Claude Code and revised after review by the milestone reviewer.
+  - In M7, fixed the runner's per-run binary check and two test-harness
+    assumptions that GitHub-hosted runners exposed. Added the CI workflow,
+    ran the clean-room reproduction and the repository audit, and prepared
+    the v1.0.0 release.
+
+**Review and release process.** Each milestone followed the same steps:
+1. ChatGPT specified the milestone.
+2. Claude Code implemented and validated it, and reported the results
+   with evidence.
+3. ChatGPT reviewed the report.
+4. The project owner authorized each commit and publication.
+
+The project owner did not manually author, or independently re-verify,
+every generated line of code, test or documentation. The validation record
+(`docs/validation.md`), CI runs and reproducible analysis are the evidence
+offered for correctness.
 - **ChatGPT (OpenAI):** technical advisor and milestone reviewer. It wrote
   the milestone requirements and reviewed the audit results.
 
