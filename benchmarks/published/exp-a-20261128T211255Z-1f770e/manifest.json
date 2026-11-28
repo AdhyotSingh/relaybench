@@ -1,0 +1,112 @@
+{
+  "binary": "./ipcbench",
+  "binary_sha256": "702fdb0dd533a34e7321c573a1f7852fd363c5140c1f7a446a25634ca8218495",
+  "campaign_id": "exp-a-20261128T211255Z-1f770e",
+  "config": {
+    "binary": "./ipcbench",
+    "configurations": [
+      {
+        "affinity": [
+          "unpinned"
+        ],
+        "sizes": "pow2:1:1048576",
+        "slot_bytes": 262144,
+        "transports": [
+          "pipe",
+          "socket",
+          "shm"
+        ],
+        "workloads": [
+          "handoff",
+          "copy",
+          "crc"
+        ]
+      }
+    ],
+    "description": "Experiment A: transport x workload comparison. 3 transports x 3 workloads, shm slot 256 KiB, 21 power-of-two sizes 1 B..1 MiB, unpinned, 5 repetitions.",
+    "name": "exp-a",
+    "order_seed": 20261201,
+    "payload_seed_base": 1000,
+    "repetitions": 5,
+    "samples": 2000,
+    "timeout_s": 900,
+    "warmups": 100
+  },
+  "config_sha256": "ad4bd000e4ee9966b29278114fbcd6e95fb350a37c5bb8d40aea06be9466eb16",
+  "created_utc": "2026-11-28T21:12:55.433735Z",
+  "environment": {
+    "build_flags": "cc -Iinclude -O2 -std=c11 -Wall -Wextra -Wpedantic  -o ipcbench src/main.c src/benchmark.c src/transport.c src/transport_fd.c src/transport_shm.c src/workload.c src/io.c src/proc.c src/fault.c src/crc32.c -pthread",
+    "cgroup": {
+      "cpu.max": "max 100000",
+      "cpuset.cpus.effective": "0-9",
+      "memory.max": "max"
+    },
+    "clocksource": "arch_sys_counter",
+    "compiler": "cc (Debian 12.2.0-14+deb12u1) 12.2.0",
+    "cpu": {
+      "allowed_affinity": "0-9",
+      "cpuinfo_identifiers": [
+        "CPU implementer: 0x61",
+        "CPU part: 0x000",
+        "CPU variant: 0x0"
+      ],
+      "cpuinfo_processors": 10,
+      "online": "0-9",
+      "os_cpu_count": 10
+    },
+    "distribution": "Debian GNU/Linux 12 (bookworm)",
+    "kernel": {
+      "release": "7.0.14-linuxkit",
+      "sysname": "Linux",
+      "version": "#1 SMP PREEMPT Sun Sep 20 16:14:09 UTC 2026"
+    },
+    "machine": "aarch64",
+    "memory_total": "8124516 kB",
+    "note": "Values are measured inside the execution environment unless listed under supplied_by_caller. Unavailable items are marked \"unavailable\".",
+    "packages": {},
+    "python": "3.11.2",
+    "supplied_by_caller": {
+      "RB_BASE_DIGEST": "debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e",
+      "RB_ENV_DESCRIPTION": "native linux/arm64 Linux guest under Docker Desktop virtualization on an Apple Silicon host (not bare-metal Linux)",
+      "RB_GIT_DIRTY": "yes (uncommitted changes; see source_sha256)",
+      "RB_GIT_SHA": "d556b20b68a37a1dbdc29a803236825631c78558",
+      "RB_HOST_ARCH": "arm64",
+      "RB_IMAGE": "relaybench-dev:arm64-m3",
+      "RB_IMAGE_ID": "sha256:3ce32a394997e28eb595c98b3ba480a6848e00d14d1d0026e90d45679c75f321"
+    },
+    "sysctl": {
+      "fs/pipe-max-size": "1048576",
+      "kernel/sched_autogroup_enabled": "1",
+      "net/core/rmem_default": "212992",
+      "net/core/rmem_max": "4194304",
+      "net/core/wmem_default": "212992",
+      "net/core/wmem_max": "4194304"
+    }
+  },
+  "percentile_convention": "nearest rank: value at 1-based rank ceil(p/100*n)",
+  "planned_runs": 45,
+  "runner_sha256": "ff079a19d5c4057919a62f7c51e889ed45c692e7532a2a4b3752e298252b6a20",
+  "runner_version": 1,
+  "skipped_configurations": [],
+  "source_sha256": {
+    "Makefile": "5abea2b51c5ca13a328e06a871038e67e62a2ba09709106481f64bec775dfdc8",
+    "include/benchmark.h": "a374bfaed3d92f590b8fbeef0e5899b66dfa58bdf26a01fc8eade76420cb5dae",
+    "include/crc32.h": "eb4f83f7a97a13b48e2e78747f1238363db0a2aae1cd1e2dd3b62f061ce771fc",
+    "include/fault.h": "a51019b430a3ded41fd3af56a02999d2bf1565647820a0ddfa3f637333e7d1c1",
+    "include/io.h": "2bc977735034eeb03a78b9299874f91cb0ae07fb24801f737c18a7d08c5b10dc",
+    "include/proc.h": "d15796e91b0476e28583a4347665a73e9479fae6b940d612ee0a6252b1dc692b",
+    "include/transport.h": "2a17130b642af84c2bb74d293a0043936d610c2fd13132e09449a9b1ef7a4a1e",
+    "include/workload.h": "345966a4870f19fa2130a84a2e7896c018214c1a6ee6e5a439f32f6c5a11c13e",
+    "src/benchmark.c": "d5ef80f3e32c637980f144726036c39215b071900a1555bff95e3e37801f175b",
+    "src/crc32.c": "2bdb6d714ab114a2b8140a2b13484abfc6a296eabf25f231b6c3be245726f89d",
+    "src/fault.c": "a113258ccf0c50579d35ef19d97bf63cdaa58e60333eaa8512e89e20c83de588",
+    "src/io.c": "09a02d869e6740715bc034b770f5c8b10bb3ccc26d2f646265070baff7fd598f",
+    "src/main.c": "daaf2589be2524f3c1d0f6f60c6cd158eb714e47c03affa139d80f03053e9ada",
+    "src/proc.c": "60c7c3c1f9d7eb3541b12559c5326ae700a547f57d93b1c83da45a9cf9bc9bf4",
+    "src/transport.c": "8b9f94f78112cb40f6c2e624454d4dde0171a5d80c9ef23f601fbb65bb402110",
+    "src/transport_fd.c": "0e14c3adad0534a9680e26643efba85d5e2981d592deb4b4b5b91af1ba0b1287",
+    "src/transport_shm.c": "54f693221522cfdbd7b252253c122dc0c2d7efc02c1be27b42616ab75986c1c4",
+    "src/workload.c": "26e31eec269bb9011619536884b44d9172443de67316db507fc695ee7a382e25"
+  },
+  "throughput_definition": "decimal MB/s = bytes * n * 1000 / sum(latency_ns)"
+}

@@ -1,8 +1,21 @@
 # Experiment methodology
 
-This document describes how RelayBench experiments are defined, executed and
-summarized (milestone M5). It contains no performance conclusions. Final
-statistical analysis and interpretation are deferred to M6.
+This document describes how RelayBench experiments are defined, executed,
+validated and analyzed. The results themselves are in
+[results.md](results.md).
+
+## Experimental questions
+
+1. How much does CPU placement affect round-trip latency, and how should
+   unpinned measurements be interpreted? (A, A2, C)
+2. How do pipes, Unix sockets and shared memory compare when each delivers
+   the message into receiver-private memory (`copy`)? (A2)
+3. How does shared-memory slot capacity affect a fixed 1 MiB transfer, under
+   both placements? (B, B2)
+4. Does crossing a slot boundary produce a repeatable step? (boundary, B3)
+5. How do the three receiver workloads differ? (A2)
+6. What do the within-run tails look like, and how stable are they across
+   runs? (tail, tail2)
 
 ## Environment
 
@@ -28,6 +41,17 @@ Values the guest cannot observe are supplied by the host wrapper
 - the host architecture
 
 No hostnames or host paths are recorded.
+
+## Build
+
+- **Compiler:** gcc 12.2.0 (Debian 12), `-O2 -std=c11 -Wall -Wextra
+  -Wpedantic`, linked with `-pthread`.
+- **Recorded:** the exact flags are in each manifest (`build_flags`).
+- **One binary for everything:** every analyzed campaign used the same
+  binary (SHA-256 `702fdb0d…8495`), built from the source published in
+  commit `086f01c`.
+- **Reproducible build:** rebuilding that source in the same image
+  reproduces the binary byte for byte.
 
 ## What one measurement is
 
@@ -159,6 +183,14 @@ Definitions:
 | `exp-b-boundary` (optional) | shm, slot 64 KiB, 3 workloads | 65,535, 65,536, 65,537 B | 1,000 / 100 | 15 | 45,000 |
 | `exp-c` | pipe, socket, shm × copy × unpinned, same vCPU, different vCPUs | 64 B, 4 KiB, 64 KiB, 1 MiB | 1,000 / 100 | 45 | 180,000 |
 | `exp-tail` (optional) | pipe, socket, shm × copy; unpinned | 64 B, 64 KiB | 10,000 / 100 | 15 | 300,000 |
+| `exp-a2` (M6) | Experiment A at same vCPU 1 and at different vCPUs 1, 2 | 21 sizes | 2,000 / 100 | 90 | 3,780,000 |
+| `exp-b2` (M6) | Experiment B under both placements | 1 MiB | 1,000 / 100 | 150 | 150,000 |
+| `exp-b3` (M6) | boundary experiment under both placements | 65,535–65,537 B | 1,000 / 100 | 30 | 90,000 |
+| `exp-tail2` (M6) | tail subset under both placements | 64 B, 64 KiB | 10,000 / 100 | 30 | 600,000 |
+
+**M6 cost estimate:** made from existing run durations before the M6
+campaigns started (about 15 minutes in total). It showed the specified
+sample counts were affordable, so they were not reduced.
 
 A one-repetition pilot (`benchmarks/configs/pilot.json`, 200 samples and 20
 warmups) measured the execution cost before the final campaigns. It showed
@@ -169,7 +201,7 @@ the final datasets.
 ## Reproduction
 
 ```sh
-docker build --platform linux/arm64 -t relaybench-dev:arm64-m3 .   # once
+docker build -t relaybench-dev .                                    # once
 tools/campaign_docker.sh start benchmarks/configs/exp-a.json        # new campaign
 tools/campaign_docker.sh run benchmarks/results/<campaign-id>       # resume
 tools/campaign_docker.sh run benchmarks/results/<campaign-id> --retry-failed
@@ -180,6 +212,73 @@ tools/campaign_docker.sh validate benchmarks/results/<campaign-id>
 Run these from the repository root. A campaign can be resumed only with the
 same binary and source tree. A different build always starts a new
 campaign, so data from different builds never mixes.
+
+## Analysis (`tools/analyze.py`)
+
+**Campaign selection and checks:**
+- Exactly one campaign per registered experiment is analyzed. The pilot and
+  any unregistered campaign are ignored.
+- Every run is re-validated (exit status, CSV checksum, exact plan match).
+  Its recorded binary must equal its campaign's, and all campaigns must
+  share one binary and source tree. Otherwise the analysis stops with an
+  error and produces nothing.
+- Statistics are recomputed from the raw CSVs and must equal the runner's
+  per-run summaries.
+
+**Aggregation:**
+- Per-run statistics follow the definitions above.
+- Across runs, the analysis reports the median of the 5 run-level values
+  together with the observed min–max.
+- No confidence intervals or significance tests are computed. Five
+  independent runs support descriptive comparisons only.
+
+**Matched comparisons:**
+- Within one campaign and repetition, all configurations share a payload
+  seed. Placement ratios (T2) and boundary steps (T7) are therefore
+  computed per repetition, and the median and range of those 5 values are
+  reported.
+
+**Regime labels:**
+- An unpinned run is called *fast* or *slow* depending on whether its
+  per-run p50 is closer, on a log scale, to the same-vCPU or the
+  different-vCPU median of the same configuration.
+- This labels observed latency only. Where the scheduler actually placed
+  the unpinned processes was not measured.
+
+**Tail and derived quantities:**
+- p99.9 is reported only for runs with at least 10,000 samples.
+- The per-chunk slope (T10) is arithmetic over the T6 medians, not a
+  measured per-chunk cost.
+
+**Outputs:** `docs/results/generated.md` (tables T1–T10),
+`docs/results/data/*.csv`, `docs/figures/*.svg` and `benchmarks/published/`.
+All are regenerated deterministically by one command.
+
+## Threats to validity
+
+- **Virtualization:**
+  - The guest runs under a hypervisor on a host with heterogeneous cores
+    and power management.
+  - vCPU pinning constrains only the guest scheduler. The host may move
+    vCPUs between physical cores.
+  - None of this was controlled or observed.
+- **Unmeasured placement:** where the guest scheduler put unpinned
+  processes was not recorded, so placement is not known for any unpinned
+  run.
+- **Temporal drift:**
+  - Campaigns ran back to back over about 30 minutes. Randomized order
+    within each repetition spreads drift across configurations but does
+    not remove it.
+  - Different campaigns (for example A and A2) ran at different times. The
+    cross-check (T9) shows Experiments C and A2 agreeing.
+- **Timer overhead:** each sample includes two `CLOCK_MONOTONIC` reads.
+- **Correlated samples:** samples within a run are sequential and may be
+  correlated, so within-run percentiles describe that run only.
+- **Small replication:** five runs per configuration. Large effects (such
+  as placement) are clear. Small differences (for example shm vs socket at
+  1 KiB) are not resolved, and the rank tables mark them as inconsistent.
+- **Two vCPUs only:** placement experiments used vCPU 1 and vCPUs 1 + 2.
+  Other vCPU pairs were not measured.
 
 ## Limitations
 

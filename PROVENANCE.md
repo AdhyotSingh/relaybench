@@ -68,7 +68,7 @@ No benchmark behavior was changed in M1.
 - the deterministic peer-failure suite (`tests/peer_failure.py`) and the output-integrity tests (`tests/output_test.py`)
 - an extended test harness (grace period and orphan reaping)
 
-**M5 changes (local, pending review):**
+**M5 changes (published in commit `086f01c`):**
 - CPU affinity options (`--client-cpu`, `--service-cpu`) with read-back
   verification
 - the experiment runner (`tools/run_benchmarks.py`,
@@ -78,6 +78,17 @@ No benchmark behavior was changed in M1.
 - `docs/methodology.md`
 
 Measurements stay local and are not published in M5.
+
+**M6 changes (local, pending review):**
+- the analysis tool (`tools/analyze.py`) and its tests
+  (`tests/analysis_test.py`)
+- the controlled-placement configurations (`exp-a2`, `exp-b2`, `exp-b3`,
+  `exp-tail2`)
+- the generated results (`docs/results/`, `docs/figures/`)
+- the curated data package (`benchmarks/published/`)
+- `docs/architecture.md`, `docs/results.md` and the rewritten README
+
+No C source changed in M6.
 
 New files are written for RelayBench. `proc.c`, `transport.c`,
 `transport_shm.c`, `transport_fd.c`, `workload.c`, `benchmark.c` and
@@ -135,6 +146,11 @@ course-provided CRC-32 files.
   - In M5, wrote the affinity support, the experiment runner and its tests,
     the configurations and the methodology document, and ran the pilot and
     the experiment campaigns.
+  - In M6, wrote the analysis tool, its tests, the figures and the
+    documentation, and ran the controlled-placement campaigns and the
+    analysis. The interpretations in `docs/results.md` were drafted by
+    Claude Code and are subject to review by the project owner and the
+    milestone reviewer.
 - **ChatGPT (OpenAI):** technical advisor and milestone reviewer. It wrote
   the milestone requirements and reviewed the audit results.
 

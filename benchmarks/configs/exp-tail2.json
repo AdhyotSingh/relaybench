@@ -1,0 +1,32 @@
+{
+  "name": "exp-tail2",
+  "description": "Optional pinned tail subset: 3 transports, copy, 64 B and 64 KiB, 10000 samples per size per run, same vCPU 1 and different vCPUs 1 and 2, 5 repetitions.",
+  "binary": "./ipcbench",
+  "repetitions": 5,
+  "order_seed": 20261305,
+  "payload_seed_base": 15000,
+  "timeout_s": 900,
+  "samples": 10000,
+  "warmups": 100,
+  "configurations": [
+    {
+      "transports": [
+        "pipe",
+        "socket",
+        "shm"
+      ],
+      "workloads": [
+        "copy"
+      ],
+      "sizes": [
+        64,
+        65536
+      ],
+      "slot_bytes": 262144,
+      "affinity": [
+        "same:1",
+        "diff:1,2"
+      ]
+    }
+  ]
+}

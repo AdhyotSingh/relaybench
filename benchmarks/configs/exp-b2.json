@@ -1,0 +1,37 @@
+{
+  "name": "exp-b2",
+  "description": "Experiment B2: Experiment B under controlled placement (same vCPU 1; different vCPUs 1 and 2). 1 MiB payload, slots 4-1024 KiB, 3 workloads, 1000 samples, 100 warmups, 5 repetitions.",
+  "binary": "./ipcbench",
+  "repetitions": 5,
+  "order_seed": 20261302,
+  "payload_seed_base": 12000,
+  "timeout_s": 900,
+  "samples": 1000,
+  "warmups": 100,
+  "configurations": [
+    {
+      "transports": [
+        "shm"
+      ],
+      "workloads": [
+        "handoff",
+        "copy",
+        "crc"
+      ],
+      "sizes": [
+        1048576
+      ],
+      "slot_bytes": [
+        4096,
+        16384,
+        65536,
+        262144,
+        1048576
+      ],
+      "affinity": [
+        "same:1",
+        "diff:1,2"
+      ]
+    }
+  ]
+}

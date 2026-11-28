@@ -1,0 +1,31 @@
+{
+  "name": "exp-a2",
+  "description": "Experiment A2: Experiment A under controlled placement (same vCPU 1; different vCPUs 1 and 2). 3 transports x 3 workloads, shm slot 256 KiB, 21 sizes, 2000 samples, 100 warmups, 5 repetitions.",
+  "binary": "./ipcbench",
+  "repetitions": 5,
+  "order_seed": 20261301,
+  "payload_seed_base": 11000,
+  "timeout_s": 900,
+  "samples": 2000,
+  "warmups": 100,
+  "configurations": [
+    {
+      "transports": [
+        "pipe",
+        "socket",
+        "shm"
+      ],
+      "workloads": [
+        "handoff",
+        "copy",
+        "crc"
+      ],
+      "sizes": "pow2:1:1048576",
+      "slot_bytes": 262144,
+      "affinity": [
+        "same:1",
+        "diff:1,2"
+      ]
+    }
+  ]
+}

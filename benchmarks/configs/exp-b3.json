@@ -1,0 +1,35 @@
+{
+  "name": "exp-b3",
+  "description": "Experiment B3: slot-boundary experiment under controlled placement (same vCPU 1; different vCPUs 1 and 2). shm, 64 KiB slot, 65535/65536/65537 B, 3 workloads, 1000 samples, 100 warmups, 5 repetitions.",
+  "binary": "./ipcbench",
+  "repetitions": 5,
+  "order_seed": 20261303,
+  "payload_seed_base": 13000,
+  "timeout_s": 900,
+  "samples": 1000,
+  "warmups": 100,
+  "configurations": [
+    {
+      "transports": [
+        "shm"
+      ],
+      "workloads": [
+        "handoff",
+        "copy",
+        "crc"
+      ],
+      "sizes": [
+        65535,
+        65536,
+        65537
+      ],
+      "slot_bytes": [
+        65536
+      ],
+      "affinity": [
+        "same:1",
+        "diff:1,2"
+      ]
+    }
+  ]
+}

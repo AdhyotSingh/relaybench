@@ -1,0 +1,480 @@
+{
+  "campaign_id": "exp-tail-20261128T211629Z-daa372",
+  "runs": [
+    {
+      "affinity": "unpinned",
+      "argv": [
+        "./ipcbench",
+        "--sizes",
+        "64,65536",
+        "--seed",
+        "5001",
+        "socket",
+        "copy",
+        "10000",
+        "100",
+        "benchmarks/results/exp-tail-20261128T211629Z-daa372/runs/r01-000-socket-copy-unpinned-2sz64-65536/output.csv"
+      ],
+      "client_cpu": -1,
+      "config_id": "socket-copy-unpinned-2sz64-65536",
+      "payload_seed": 5001,
+      "position": 0,
+      "repetition": 1,
+      "run_id": "r01-000-socket-copy-unpinned-2sz64-65536",
+      "samples": 10000,
+      "service_cpu": -1,
+      "sizes": [
+        64,
+        65536
+      ],
+      "slot_bytes": null,
+      "transport": "socket",
+      "warmups": 100,
+      "workload": "copy"
+    },
+    {
+      "affinity": "unpinned",
+      "argv": [
+        "./ipcbench",
+        "--sizes",
+        "64,65536",
+        "--seed",
+        "5001",
+        "pipe",
+        "copy",
+        "10000",
+        "100",
+        "benchmarks/results/exp-tail-20261128T211629Z-daa372/runs/r01-001-pipe-copy-unpinned-2sz64-65536/output.csv"
+      ],
+      "client_cpu": -1,
+      "config_id": "pipe-copy-unpinned-2sz64-65536",
+      "payload_seed": 5001,
+      "position": 1,
+      "repetition": 1,
+      "run_id": "r01-001-pipe-copy-unpinned-2sz64-65536",
+      "samples": 10000,
+      "service_cpu": -1,
+      "sizes": [
+        64,
+        65536
+      ],
+      "slot_bytes": null,
+      "transport": "pipe",
+      "warmups": 100,
+      "workload": "copy"
+    },
+    {
+      "affinity": "unpinned",
+      "argv": [
+        "./ipcbench",
+        "--sizes",
+        "64,65536",
+        "--seed",
+        "5001",
+        "--slot-size",
+        "262144",
+        "shm",
+        "copy",
+        "10000",
+        "100",
+        "benchmarks/results/exp-tail-20261128T211629Z-daa372/runs/r01-002-shm-copy-slot262144-unpinned-2sz64-65536/output.csv"
+      ],
+      "client_cpu": -1,
+      "config_id": "shm-copy-slot262144-unpinned-2sz64-65536",
+      "payload_seed": 5001,
+      "position": 2,
+      "repetition": 1,
+      "run_id": "r01-002-shm-copy-slot262144-unpinned-2sz64-65536",
+      "samples": 10000,
+      "service_cpu": -1,
+      "sizes": [
+        64,
+        65536
+      ],
+      "slot_bytes": 262144,
+      "transport": "shm",
+      "warmups": 100,
+      "workload": "copy"
+    },
+    {
+      "affinity": "unpinned",
+      "argv": [
+        "./ipcbench",
+        "--sizes",
+        "64,65536",
+        "--seed",
+        "5002",
+        "--slot-size",
+        "262144",
+        "shm",
+        "copy",
+        "10000",
+        "100",
+        "benchmarks/results/exp-tail-20261128T211629Z-daa372/runs/r02-000-shm-copy-slot262144-unpinned-2sz64-65536/output.csv"
+      ],
+      "client_cpu": -1,
+      "config_id": "shm-copy-slot262144-unpinned-2sz64-65536",
+      "payload_seed": 5002,
+      "position": 0,
+      "repetition": 2,
+      "run_id": "r02-000-shm-copy-slot262144-unpinned-2sz64-65536",
+      "samples": 10000,
+      "service_cpu": -1,
+      "sizes": [
+        64,
+        65536
+      ],
+      "slot_bytes": 262144,
+      "transport": "shm",
+      "warmups": 100,
+      "workload": "copy"
+    },
+    {
+      "affinity": "unpinned",
+      "argv": [
+        "./ipcbench",
+        "--sizes",
+        "64,65536",
+        "--seed",
+        "5002",
+        "socket",
+        "copy",
+        "10000",
+        "100",
+        "benchmarks/results/exp-tail-20261128T211629Z-daa372/runs/r02-001-socket-copy-unpinned-2sz64-65536/output.csv"
+      ],
+      "client_cpu": -1,
+      "config_id": "socket-copy-unpinned-2sz64-65536",
+      "payload_seed": 5002,
+      "position": 1,
+      "repetition": 2,
+      "run_id": "r02-001-socket-copy-unpinned-2sz64-65536",
+      "samples": 10000,
+      "service_cpu": -1,
+      "sizes": [
+        64,
+        65536
+      ],
+      "slot_bytes": null,
+      "transport": "socket",
+      "warmups": 100,
+      "workload": "copy"
+    },
+    {
+      "affinity": "unpinned",
+      "argv": [
+        "./ipcbench",
+        "--sizes",
+        "64,65536",
+        "--seed",
+        "5002",
+        "pipe",
+        "copy",
+        "10000",
+        "100",
+        "benchmarks/results/exp-tail-20261128T211629Z-daa372/runs/r02-002-pipe-copy-unpinned-2sz64-65536/output.csv"
+      ],
+      "client_cpu": -1,
+      "config_id": "pipe-copy-unpinned-2sz64-65536",
+      "payload_seed": 5002,
+      "position": 2,
+      "repetition": 2,
+      "run_id": "r02-002-pipe-copy-unpinned-2sz64-65536",
+      "samples": 10000,
+      "service_cpu": -1,
+      "sizes": [
+        64,
+        65536
+      ],
+      "slot_bytes": null,
+      "transport": "pipe",
+      "warmups": 100,
+      "workload": "copy"
+    },
+    {
+      "affinity": "unpinned",
+      "argv": [
+        "./ipcbench",
+        "--sizes",
+        "64,65536",
+        "--seed",
+        "5003",
+        "socket",
+        "copy",
+        "10000",
+        "100",
+        "benchmarks/results/exp-tail-20261128T211629Z-daa372/runs/r03-000-socket-copy-unpinned-2sz64-65536/output.csv"
+      ],
+      "client_cpu": -1,
+      "config_id": "socket-copy-unpinned-2sz64-65536",
+      "payload_seed": 5003,
+      "position": 0,
+      "repetition": 3,
+      "run_id": "r03-000-socket-copy-unpinned-2sz64-65536",
+      "samples": 10000,
+      "service_cpu": -1,
+      "sizes": [
+        64,
+        65536
+      ],
+      "slot_bytes": null,
+      "transport": "socket",
+      "warmups": 100,
+      "workload": "copy"
+    },
+    {
+      "affinity": "unpinned",
+      "argv": [
+        "./ipcbench",
+        "--sizes",
+        "64,65536",
+        "--seed",
+        "5003",
+        "--slot-size",
+        "262144",
+        "shm",
+        "copy",
+        "10000",
+        "100",
+        "benchmarks/results/exp-tail-20261128T211629Z-daa372/runs/r03-001-shm-copy-slot262144-unpinned-2sz64-65536/output.csv"
+      ],
+      "client_cpu": -1,
+      "config_id": "shm-copy-slot262144-unpinned-2sz64-65536",
+      "payload_seed": 5003,
+      "position": 1,
+      "repetition": 3,
+      "run_id": "r03-001-shm-copy-slot262144-unpinned-2sz64-65536",
+      "samples": 10000,
+      "service_cpu": -1,
+      "sizes": [
+        64,
+        65536
+      ],
+      "slot_bytes": 262144,
+      "transport": "shm",
+      "warmups": 100,
+      "workload": "copy"
+    },
+    {
+      "affinity": "unpinned",
+      "argv": [
+        "./ipcbench",
+        "--sizes",
+        "64,65536",
+        "--seed",
+        "5003",
+        "pipe",
+        "copy",
+        "10000",
+        "100",
+        "benchmarks/results/exp-tail-20261128T211629Z-daa372/runs/r03-002-pipe-copy-unpinned-2sz64-65536/output.csv"
+      ],
+      "client_cpu": -1,
+      "config_id": "pipe-copy-unpinned-2sz64-65536",
+      "payload_seed": 5003,
+      "position": 2,
+      "repetition": 3,
+      "run_id": "r03-002-pipe-copy-unpinned-2sz64-65536",
+      "samples": 10000,
+      "service_cpu": -1,
+      "sizes": [
+        64,
+        65536
+      ],
+      "slot_bytes": null,
+      "transport": "pipe",
+      "warmups": 100,
+      "workload": "copy"
+    },
+    {
+      "affinity": "unpinned",
+      "argv": [
+        "./ipcbench",
+        "--sizes",
+        "64,65536",
+        "--seed",
+        "5004",
+        "pipe",
+        "copy",
+        "10000",
+        "100",
+        "benchmarks/results/exp-tail-20261128T211629Z-daa372/runs/r04-000-pipe-copy-unpinned-2sz64-65536/output.csv"
+      ],
+      "client_cpu": -1,
+      "config_id": "pipe-copy-unpinned-2sz64-65536",
+      "payload_seed": 5004,
+      "position": 0,
+      "repetition": 4,
+      "run_id": "r04-000-pipe-copy-unpinned-2sz64-65536",
+      "samples": 10000,
+      "service_cpu": -1,
+      "sizes": [
+        64,
+        65536
+      ],
+      "slot_bytes": null,
+      "transport": "pipe",
+      "warmups": 100,
+      "workload": "copy"
+    },
+    {
+      "affinity": "unpinned",
+      "argv": [
+        "./ipcbench",
+        "--sizes",
+        "64,65536",
+        "--seed",
+        "5004",
+        "socket",
+        "copy",
+        "10000",
+        "100",
+        "benchmarks/results/exp-tail-20261128T211629Z-daa372/runs/r04-001-socket-copy-unpinned-2sz64-65536/output.csv"
+      ],
+      "client_cpu": -1,
+      "config_id": "socket-copy-unpinned-2sz64-65536",
+      "payload_seed": 5004,
+      "position": 1,
+      "repetition": 4,
+      "run_id": "r04-001-socket-copy-unpinned-2sz64-65536",
+      "samples": 10000,
+      "service_cpu": -1,
+      "sizes": [
+        64,
+        65536
+      ],
+      "slot_bytes": null,
+      "transport": "socket",
+      "warmups": 100,
+      "workload": "copy"
+    },
+    {
+      "affinity": "unpinned",
+      "argv": [
+        "./ipcbench",
+        "--sizes",
+        "64,65536",
+        "--seed",
+        "5004",
+        "--slot-size",
+        "262144",
+        "shm",
+        "copy",
+        "10000",
+        "100",
+        "benchmarks/results/exp-tail-20261128T211629Z-daa372/runs/r04-002-shm-copy-slot262144-unpinned-2sz64-65536/output.csv"
+      ],
+      "client_cpu": -1,
+      "config_id": "shm-copy-slot262144-unpinned-2sz64-65536",
+      "payload_seed": 5004,
+      "position": 2,
+      "repetition": 4,
+      "run_id": "r04-002-shm-copy-slot262144-unpinned-2sz64-65536",
+      "samples": 10000,
+      "service_cpu": -1,
+      "sizes": [
+        64,
+        65536
+      ],
+      "slot_bytes": 262144,
+      "transport": "shm",
+      "warmups": 100,
+      "workload": "copy"
+    },
+    {
+      "affinity": "unpinned",
+      "argv": [
+        "./ipcbench",
+        "--sizes",
+        "64,65536",
+        "--seed",
+        "5005",
+        "pipe",
+        "copy",
+        "10000",
+        "100",
+        "benchmarks/results/exp-tail-20261128T211629Z-daa372/runs/r05-000-pipe-copy-unpinned-2sz64-65536/output.csv"
+      ],
+      "client_cpu": -1,
+      "config_id": "pipe-copy-unpinned-2sz64-65536",
+      "payload_seed": 5005,
+      "position": 0,
+      "repetition": 5,
+      "run_id": "r05-000-pipe-copy-unpinned-2sz64-65536",
+      "samples": 10000,
+      "service_cpu": -1,
+      "sizes": [
+        64,
+        65536
+      ],
+      "slot_bytes": null,
+      "transport": "pipe",
+      "warmups": 100,
+      "workload": "copy"
+    },
+    {
+      "affinity": "unpinned",
+      "argv": [
+        "./ipcbench",
+        "--sizes",
+        "64,65536",
+        "--seed",
+        "5005",
+        "--slot-size",
+        "262144",
+        "shm",
+        "copy",
+        "10000",
+        "100",
+        "benchmarks/results/exp-tail-20261128T211629Z-daa372/runs/r05-001-shm-copy-slot262144-unpinned-2sz64-65536/output.csv"
+      ],
+      "client_cpu": -1,
+      "config_id": "shm-copy-slot262144-unpinned-2sz64-65536",
+      "payload_seed": 5005,
+      "position": 1,
+      "repetition": 5,
+      "run_id": "r05-001-shm-copy-slot262144-unpinned-2sz64-65536",
+      "samples": 10000,
+      "service_cpu": -1,
+      "sizes": [
+        64,
+        65536
+      ],
+      "slot_bytes": 262144,
+      "transport": "shm",
+      "warmups": 100,
+      "workload": "copy"
+    },
+    {
+      "affinity": "unpinned",
+      "argv": [
+        "./ipcbench",
+        "--sizes",
+        "64,65536",
+        "--seed",
+        "5005",
+        "socket",
+        "copy",
+        "10000",
+        "100",
+        "benchmarks/results/exp-tail-20261128T211629Z-daa372/runs/r05-002-socket-copy-unpinned-2sz64-65536/output.csv"
+      ],
+      "client_cpu": -1,
+      "config_id": "socket-copy-unpinned-2sz64-65536",
+      "payload_seed": 5005,
+      "position": 2,
+      "repetition": 5,
+      "run_id": "r05-002-socket-copy-unpinned-2sz64-65536",
+      "samples": 10000,
+      "service_cpu": -1,
+      "sizes": [
+        64,
+        65536
+      ],
+      "slot_bytes": null,
+      "transport": "socket",
+      "warmups": 100,
+      "workload": "copy"
+    }
+  ]
+}

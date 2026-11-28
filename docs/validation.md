@@ -673,3 +673,49 @@ campaign's.
 **Privacy.** No host paths, hostnames, emails or credentials appear in the
 manifests, plans, configurations or `benchmarks/campaigns.json`. Argument
 vectors use repository-relative paths.
+
+## 16. M6: controlled campaigns and analysis [NEW]
+
+**Campaigns.** The M6 campaigns used the M5 binary, rebuilt from the
+published commit `086f01c`: SHA-256 `702fdb0d…8495`, identical source
+hashes. Every planned run was accepted, and `validate` reported 0 failed,
+0 missing and 0 invalid for each campaign.
+
+| Campaign | Runs | Timed observations |
+|---|---|---|
+| `exp-a2-20261128T213104Z-374b77` | 90 / 90 | 3,780,000 |
+| `exp-b2-20261128T213522Z-1b32a0` | 150 / 150 | 150,000 |
+| `exp-b3-20261128T214011Z-e95576` | 30 / 30 | 90,000 |
+| `exp-tail2-20261128T214018Z-c6fc90` | 30 / 30 | 600,000 |
+
+Combined with M5 (195 runs, 2,490,000 observations), the analysis covers 9
+campaigns: **495 runs and 7,110,000 timed observations**. The pilot is
+excluded.
+
+**Analysis validation** (`tests/analysis_test.py`, 7 cases, arm64
+container, exit 0):
+- Statistics match an independent nearest-rank reference implementation
+  in 20 run/size cases.
+- The pilot is excluded.
+- Run aggregation (median and range) is correct.
+- Matched-repetition ratios are correct, and unmatched sets are rejected.
+- Campaigns from different binaries are rejected.
+- Missing and duplicate campaigns are rejected.
+- A tampered `meta.json` binary, a tampered raw CSV and a tampered
+  `summary.json` are each rejected.
+
+**Full analysis** (`python3 -B tools/analyze.py`, exit 0):
+- It recomputed all 7,110,000 samples and matched every runner summary.
+- Run twice, it produced byte-identical figures, tables and package
+  (deterministic output).
+- Numerical claims in `README.md` and `docs/results.md` were checked
+  against `docs/results/generated.md` and `docs/results/data/key_numbers.json`.
+
+**Raw archive:**
+- `dist/relaybench-m6-raw.tar.xz`, 17.2 MB, SHA-256 `27b95fd6…4d55`.
+- Integrity was verified by full extraction: all 495 `output.csv` files
+  match their recorded checksums.
+- No private paths or identifiers appear in its JSON files.
+
+**C and runner code:** unchanged since the M5 gate (section 15), so no C
+regression re-run was needed.

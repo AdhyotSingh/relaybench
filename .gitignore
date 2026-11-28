@@ -41,3 +41,8 @@ venv/
 
 # Experiment campaigns (raw data stays local)
 /benchmarks/results/
+/dist/
+
+# Curated, regenerated summaries are tracked (raw CSVs stay ignored)
+!/benchmarks/published/**/*.csv
+!/docs/results/data/*.csv

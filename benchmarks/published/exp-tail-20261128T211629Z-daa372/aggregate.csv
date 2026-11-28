@@ -1,0 +1,7 @@
+config_id,transport,workload,slot_bytes,affinity,bytes,chunks,runs,samples_per_run,median_of_run_p50_ns,min_run_p50_ns,max_run_p50_ns,median_of_run_p99_ns,min_run_p99_ns,max_run_p99_ns,median_run_throughput_mb_s,min_run_throughput_mb_s,max_run_throughput_mb_s
+pipe-copy-unpinned-2sz64-65536,pipe,copy,,unpinned,64,,5,10000,3584,3083,4291,4750,4667,5167,16.635,16.364,17.498
+pipe-copy-unpinned-2sz64-65536,pipe,copy,,unpinned,65536,,5,10000,15834,15792,16000,24042,23834,27000,4106.283,4019.382,4118.245
+shm-copy-slot262144-unpinned-2sz64-65536,shm,copy,262144,unpinned,64,1,5,10000,5083,4959,5167,7250,7042,7333,12.284,11.998,12.544
+shm-copy-slot262144-unpinned-2sz64-65536,shm,copy,262144,unpinned,65536,1,5,10000,9708,9666,9833,16375,16042,17167,6852.786,6785.730,6863.715
+socket-copy-unpinned-2sz64-65536,socket,copy,,unpinned,64,,5,10000,5500,5458,5708,7500,7333,8291,11.711,10.971,11.820
+socket-copy-unpinned-2sz64-65536,socket,copy,,unpinned,65536,,5,10000,12959,12833,16209,22709,21416,45500,4931.298,2669.559,5011.604

@@ -8,7 +8,7 @@
 # is rebuilt there; the runner refuses to resume if the binary or the source
 # hashes differ from the campaign manifest.
 set -eu
-IMAGE=${RB_IMAGE:-relaybench-dev:arm64-m3}
+IMAGE=${RB_IMAGE:-relaybench-dev}   # build with: docker build -t relaybench-dev .
 PLATFORM=${RB_PLATFORM:-linux/arm64}
 DIRTY=no
 [ -n "$(git status --porcelain)" ] && DIRTY="yes (uncommitted changes; see source_sha256)"
