@@ -188,6 +188,20 @@ with tempfile.TemporaryDirectory() as tmp:
     assert runner(['validate', cdir]).returncode == 1
     case('incorrect run metadata rejected')
 
+    # 8c. A run whose recorded binary differs from the campaign's is rejected.
+    cdir = new_campaign(tmp, fake, repetitions=1)
+    assert runner(['run', cdir]).returncode == 0
+    run0 = rb.read_json(os.path.join(cdir, 'plan.json'))['runs'][0]['run_id']
+    mpath = os.path.join(cdir, 'runs', run0, 'meta.json')
+    meta = rb.read_json(mpath)
+    meta['binary_sha256'] = '0' * 64
+    rb.write_json_atomic(mpath, meta)
+    st = json.loads(runner(['status', cdir]).stdout)
+    assert st['invalid'] == 1 and st['ok'] == 2, st
+    p = runner(['run', cdir])
+    assert p.returncode == 2 and 'binary_sha256 does not match' in p.stderr, p.stderr
+    case('run binary differing from campaign rejected')
+
     # 9. Invalid affinity requests; unsupported placements are skipped.
     bad = [{'transports': ['pipe'], 'workloads': ['copy'], 'sizes': [8],
             'affinity': ['same:99999']}]

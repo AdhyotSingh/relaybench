@@ -430,6 +430,12 @@ def validate_completed(cdir, run):
     meta = read_json(meta_path)
     if meta.get('status') != 'ok':
         raise ValidationError(f'status {meta.get("status")}')
+    # Every run must come from the campaign's binary. Applies equally to
+    # campaigns created before this check existed: their meta.json files
+    # already record binary_sha256.
+    manifest = read_json(os.path.join(cdir, 'manifest.json'))
+    if meta.get('binary_sha256') != manifest.get('binary_sha256'):
+        raise ValidationError('run binary_sha256 does not match the campaign manifest')
     for key in ('run_id', 'argv', 'payload_seed', 'sizes', 'samples', 'warmups',
                 'transport', 'workload', 'slot_bytes', 'client_cpu', 'service_cpu'):
         if meta.get('plan', {}).get(key) != run[key]:
