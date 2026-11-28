@@ -16,11 +16,13 @@ the course repository's Git history.
 
 | Component | Origin | Status |
 |---|---|---|
-| `crc32.c`, `crc32.h` | **Provided by the course staff** as starter code | Included unchanged (see below) |
-| `ipcbench.c` | Coursework implementation | Unchanged from the coursework submission as of M1 |
-| `Makefile` | Coursework implementation | Modified in M1 (see below) |
-| `tests/test.py`, `tests/shortio.c`, `tests/shortio.py` | Coursework implementation | `shortio.c` unchanged. The two Python scripts were modified in M1. |
-| `tests/bounded.py`, `tests/crc_reference.py`, `Dockerfile`, `.dockerignore`, `.gitignore`, `README.md`, `docs/validation.md`, this file | Written for RelayBench | New in M1 |
+| `src/crc32.c`, `include/crc32.h` | **Provided by the course staff** as starter code | Included unchanged; moved from the repository root into `src/` and `include/` in M2 (contents byte-identical, see below) |
+| `src/*.c`, `include/{benchmark,transport,workload,io,proc}.h` | M2–M3 refactor of the coursework `ipcbench.c`, plus new code | See below |
+| `Makefile` | Coursework implementation | Modified in M1 and M2–M3 |
+| `tests/shortio.c` | Coursework implementation | Unchanged |
+| `tests/test.py`, `tests/faults.py` (formerly `tests/shortio.py`) | Coursework implementation | Modified in M1, largely rewritten in M2–M3 |
+| `tests/protocol_test.c`, `tests/copy_evidence.py`, `tests/stale_mutation.py` | Written for RelayBench | New in M3 pre-publication review |
+| `tests/bounded.py`, `tests/crc_reference.py`, `tests/selftest.py`, `Dockerfile`, `.dockerignore`, `.gitignore`, `README.md`, `docs/validation.md`, this file | Written for RelayBench | New in M1 (`selftest.py` in M3); `crc_reference.py` path updated in M2 |
 
 **M1 changes to coursework files:**
 - **Makefile:** removed the `measure` and `report` targets, which depended on
@@ -34,6 +36,29 @@ the course repository's Git history.
 
 No benchmark behavior was changed in M1.
 
+**M2–M3 changes (local, pending review):**
+- The single coursework source file `ipcbench.c` was split into modules for
+  the CLI, benchmark timing and verification, the transport lifecycle,
+  stream transports, shared memory, receiver workloads, exact-length I/O and
+  process lifecycle. The coursework logic was carried over where it was
+  already correct:
+  - exact-length I/O with `EINTR` and short-transfer handling
+  - the per-read pipe service loop
+  - the shared-memory mutex/condition-variable protocol
+  - the timing loop
+  - `SIGPIPE` handling and service cleanup on fatal client errors
+- New in M2–M3:
+  - a runtime-configurable shared-memory slot
+  - the Unix domain socket transport
+  - the `copy` workload, its separate verification path and seeded payloads
+  - the `handoff` naming (with the `transfer` alias kept)
+  - the CLI options
+  - the CSV schema change
+  - test-only fault hooks
+  - the expanded tests and the harness self-tests
+- The payload source changed from `/dev/urandom` to a seeded deterministic
+  generator.
+
 ### Course-provided CRC-32 implementation
 
 `crc32.c` and `crc32.h` were supplied by the CS 537 course staff as part of
@@ -46,8 +71,8 @@ implementation, its incremental API and the CRC workload's performance
 characteristics:
 
 ```
-2bdb6d714ab114a2b8140a2b13484abfc6a296eabf25f231b6c3be245726f89d  crc32.c
-eb4f83f7a97a13b48e2e78747f1238363db0a2aae1cd1e2dd3b62f061ce771fc  crc32.h
+2bdb6d714ab114a2b8140a2b13484abfc6a296eabf25f231b6c3be245726f89d  src/crc32.c
+eb4f83f7a97a13b48e2e78747f1238363db0a2aae1cd1e2dd3b62f061ce771fc  include/crc32.h
 ```
 
 `tests/crc_reference.py` checks their output against Python's `zlib.crc32`,
@@ -76,6 +101,10 @@ course-provided CRC-32 files.
   - Wrote the bounded test harness, the CRC reference test, the Makefile
     targets, the Dockerfile and the documentation.
   - Ran the validation recorded in `docs/validation.md`.
+  - In M2–M3, wrote the modular refactor, the Unix socket transport, the
+    configurable shared-memory slot, the receiver workloads, the CLI
+    extensions, the fault hooks, the new and rewritten tests, and the
+    documentation updates. It also ran the M2–M3 validation.
 - **ChatGPT (OpenAI):** technical advisor and milestone reviewer. It wrote
   the milestone requirements and reviewed the audit results.
 

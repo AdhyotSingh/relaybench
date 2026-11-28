@@ -29,7 +29,7 @@ def case(category):
 with tempfile.TemporaryDirectory() as tmp:
     lib_path = os.path.join(tmp, 'libcrc32.so')
     subprocess.run(['cc', '-O2', '-std=c11', '-Wall', '-Wextra', '-Wpedantic',
-                    '-shared', '-fPIC', '-o', lib_path, 'crc32.c'],
+                    '-shared', '-fPIC', '-Iinclude', '-o', lib_path, 'src/crc32.c'],
                    check=True, timeout=60)
     lib = ctypes.CDLL(lib_path)
     lib.crc32_update.restype = ctypes.c_uint32

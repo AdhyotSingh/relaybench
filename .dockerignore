@@ -8,6 +8,10 @@ Dockerfile
 ipcbench
 ipcbench-asan
 ipcbench-strict
+ipcbench-fault
+ipcbench-fault-asan
+protocol-test
+protocol-test-asan
 *.o
 *.so
 *.a
