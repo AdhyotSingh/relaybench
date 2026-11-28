@@ -1,0 +1,72 @@
+# Correctness validation only. CI runners are not the benchmark environment;
+# no performance campaigns run here, and nothing is published.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux ${{ matrix.arch }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            arch: amd64
+          - os: ubuntu-24.04-arm
+            arch: arm64
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Environment
+        run: |
+          uname -srm
+          gcc --version | head -1
+          python3 --version
+          nproc
+
+      - name: Allow ASan on kernels with high mmap ASLR entropy
+        run: sudo sysctl -w vm.mmap_rnd_bits=28
+
+      - name: Optimized C11 build
+        run: make
+
+      - name: Strict build (-Werror, benchmark and fault-hook builds)
+        run: make strict
+
+      - name: No fault-injection code in the benchmark binary
+        run: test "$(strings ipcbench | grep -c -e RELAYBENCH_FAULT -e FAULT-INJECTED)" = 0
+
+      # CRC reference, end-to-end, fault injection, copy-verification protocol,
+      # copy evidence, stale-buffer mutation, peer failure, output integrity,
+      # runner validation.
+      - name: Regression suite (make test)
+        timeout-minutes: 20
+        run: make test
+
+      - name: Harness self-tests
+        timeout-minutes: 5
+        run: make selftest
+
+      # Kept out of the Makefile: the Makefile is a hashed build input of the
+      # recorded benchmark campaigns.
+      - name: Analysis tests
+        timeout-minutes: 5
+        run: python3 -B tests/analysis_test.py
+
+      - name: AddressSanitizer + UndefinedBehaviorSanitizer
+        timeout-minutes: 20
+        run: make sanitize
