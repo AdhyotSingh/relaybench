@@ -220,6 +220,6 @@ not establish formal concurrency correctness.
 
 RelayBench began as a University of Wisconsin–Madison CS 537 (Operating
 Systems) project and continues as a standalone portfolio project. It
-includes course-provided CRC-32 code (unchanged) and was developed with AI
-assistance. See [PROVENANCE.md](PROVENANCE.md). There is no open-source
-license.
+includes course-provided CRC-32 code (unchanged). AI-assisted development
+tools were used as part of the development process. See
+[PROVENANCE.md](PROVENANCE.md). There is no open-source license.

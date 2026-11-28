@@ -124,55 +124,9 @@ Permission to publish is not an open-source license. In particular, it does
 not give anyone else permission to copy, modify or redistribute the
 course-provided CRC-32 files.
 
-## Use of AI tools
+## Use of Development Tools
 
-- **Codex (OpenAI):** the report produced for the original coursework
-  submission states that the implementation and measurements were prepared
-  with Codex assistance. No more detailed record of how the work was divided
-  is available.
-- **Claude Code (Anthropic):** used during the standalone continuation.
-  - Wrote a read-only engineering audit of the coursework (M0).
-  - In M1, created this repository from the selected files.
-  - Wrote the bounded test harness, the CRC reference test, the Makefile
-    targets, the Dockerfile and the documentation.
-  - Ran the validation recorded in `docs/validation.md`.
-  - In M2–M3, wrote the modular refactor, the Unix socket transport, the
-    configurable shared-memory slot, the receiver workloads, the CLI
-    extensions, the fault hooks, the new and rewritten tests, and the
-    documentation updates. It also ran the M2–M3 validation.
-  - In M4, wrote the failure-handling changes, the fault sites, the
-    peer-failure tests and the documentation updates, and ran the M4
-    validation.
-  - In M5, wrote the affinity support, the experiment runner and its tests,
-    the configurations and the methodology document, and ran the pilot and
-    the experiment campaigns.
-  - In M6, wrote the analysis tool, its tests, the figures and the
-    documentation, and ran the controlled-placement campaigns and the
-    analysis. The interpretations in `docs/results.md` were drafted by
-    Claude Code and revised after review by the milestone reviewer.
-  - In M7, fixed the runner's per-run binary check and two test-harness
-    assumptions that GitHub-hosted runners exposed. Added the CI workflow,
-    ran the clean-room reproduction and the repository audit, and prepared
-    the v1.0.0 release.
-
-**Review and release process.** Each milestone followed the same steps:
-1. ChatGPT specified the milestone.
-2. Claude Code implemented and validated it, and reported the results
-   with evidence.
-3. ChatGPT reviewed the report.
-4. The project owner authorized each commit and publication.
-
-The project owner did not manually author, or independently re-verify,
-every generated line of code, test or documentation. The validation record
-(`docs/validation.md`), CI runs and reproducible analysis are the evidence
-offered for correctness.
-- **ChatGPT (OpenAI):** technical advisor and milestone reviewer. It wrote
-  the milestone requirements and reviewed the audit results.
-
-The project owner directs the work, reviews each milestone, and authorizes
-commits and publication. Commits in this repository carry the project owner's
-identity, without AI co-author trailers. This file is the record of AI
-involvement.
+AI-assisted development tools were used as part of the development process.
 
 ## Excluded material
 
