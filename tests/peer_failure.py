@@ -41,9 +41,17 @@ def run(transport, workload, fault, opts=(), env_extra=None, samples=5,
     out = os.path.join(tmp, 'out.csv')
     env = dict(os.environ, RELAYBENCH_FAULT=fault, **(env_extra or {}))
     argv = [BINARY, *opts, transport, workload, str(samples), '1', out]
+    drain_children(timeout=2.0)          # stragglers from earlier runs (already dead)
     try:
         p = bounded.run(argv, timeout=timeout, env=env, grace=grace)
+        # A killed service becomes our zombie only after reparenting; wait
+        # briefly for it instead of sampling once.
         p.orphans = bounded.reap_orphans()
+        deadline = time.monotonic() + BOUND_S
+        while (p.returncode == -signal.SIGKILL and not p.orphans
+               and time.monotonic() < deadline):
+            time.sleep(0.005)
+            p.orphans += bounded.reap_orphans()
         assert not os.path.exists(out), f'{fault}: OUTPUT exists after a failed run'
         # A SIGKILLed client cannot remove its OUTPUT.partial.PID file.
         p.leftover_files = sorted(os.listdir(tmp))
@@ -100,11 +108,12 @@ def client_dies(name, transport, workload, fault, opts=(), expect_service=None,
     p = run(transport, workload, fault, opts, env_extra)
     assert p.returncode == -signal.SIGKILL, (name, p.returncode, p.stderr)
     assert p.group_empty_s < BOUND_S, (name, p.group_empty_s)
-    assert len(p.orphans) == 1, (name, p.orphans)
-    status = describe_status(p.orphans[0][1])
+    assert p.orphans, (name, 'service orphan was not reaped')
+    statuses = [describe_status(st) for _, st in p.orphans]
+    status = statuses[0]
     if expect_service:
-        assert status in expect_service, (name, status, p.stderr)
-    if diag:
+        assert all(x in expect_service for x in statuses), (name, statuses, p.stderr)
+    if diag and status == 'exit 1':
         assert diag in p.stderr, (name, p.stderr)
     injected = markers(p.stderr, 'FAULT-INJECTED')[0]
     latency = (p.group_empty_mono_ns - injected) / 1e6  # injection -> service gone
@@ -156,8 +165,14 @@ service_dies('shm svc orderly exit 3', 'shm', 'handoff', 'exit:3', SHM)
 # Shared-memory client failures.
 client_dies('shm client dies before service starts', 'shm', 'handoff', 'cli-start:1',
             SHM, PDEATH + ('exit 1',))
+# Forced race: the service registers PR_SET_PDEATHSIG only after it sees EOF
+# on a pipe held by the client. The kernel closes the dying client's files
+# before it reparents the service and sends parent-death signals, so the
+# service ends either via the getppid() check (exit 1, with the diagnostic)
+# or via SIGKILL from PDEATHSIG. Both leave no surviving service.
+RACE = ('exit 1', 'signal 9')
 client_dies('shm fork/PDEATHSIG race (forced)', 'shm', 'copy', 'cli-race:1', SHM,
-            ('exit 1',), diag='client exited before supervision began')
+            RACE, diag='client exited before supervision began')
 client_dies('shm client dies holding mutex', 'shm', 'crc', 'cli-locked:3', SHM, PDEATH)
 client_dies('shm client dies mid multi-chunk', 'shm', 'handoff', 'cli-chunk:5', SHM, PDEATH)
 client_dies('shm client dies awaiting reply', 'shm', 'copy', 'svc-kill-parent:4', SHM, PDEATH)
@@ -176,7 +191,7 @@ for t, w1, w2 in (('pipe', 'crc', 'copy'), ('socket', 'handoff', 'crc')):
     client_dies(f'{t} client dies mid payload', t, w1, 'cli-chunk:5', (), PDEATH + ('exit 1',))
     client_dies(f'{t} client dies awaiting reply', t, w2, 'svc-kill-parent:4', (),
                 PDEATH + ('exit 1',))
-    client_dies(f'{t} fork/PDEATHSIG race (forced)', t, w2, 'cli-race:1', (), ('exit 1',),
+    client_dies(f'{t} fork/PDEATHSIG race (forced)', t, w2, 'cli-race:1', (), RACE,
                 diag='client exited before supervision began')
 
 # Layer isolation.
