@@ -2,6 +2,7 @@
 /* Stream transports that share framing and exact-length I/O:
  *   pipe    two anonymous pipes (request, reply) created before fork()
  *   socket  one socketpair(AF_UNIX, SOCK_STREAM), full duplex */
+#include "fault.h"
 #include "io.h"
 #include "proc.h"
 #include "transport.h"
@@ -64,8 +65,15 @@ void fd_after_fork(transport *t, int is_child) {
 
 void fd_serve(transport *t, workload *w) {
     for (;;) {
+#ifdef RELAYBENCH_FAULTS
+        if (fault_armed("svc-header", w->messages + 1)) {
+            unsigned char first;    /* die with 1 of the 4 header bytes read */
+            io_read_exact(t->service_in, &first, 1, "service read header");
+            fault_kill_self("svc-header", w->messages + 1);
+        }
+#endif
         uint32_t length = frame_recv_u32(t->service_in, "service read header");
-        if (!length) break;
+        if (!length) { fault_stall("svc-stall-shutdown", 1); break; }
         if (length == RB_VERIFY_COPY) {
             frame_send_u32(t->service_out, workload_verify_copy(w), "service write reply");
             continue;
@@ -86,6 +94,12 @@ void fd_serve(transport *t, workload *w) {
 uint32_t fd_exchange(transport *t, const unsigned char *data, uint32_t length) {
     frame_send_u32(t->request_fd, length, "write header");
     if (!length) return 0;
+#ifdef RELAYBENCH_FAULTS
+    if (length > 1 && length != RB_VERIFY_COPY && fault_armed("cli-chunk", t->sent)) {
+        io_write_exact(t->request_fd, data, length / 2, "write");
+        fault_kill_self("cli-chunk", t->sent);
+    }
+#endif
     if (length != RB_VERIFY_COPY) io_write_exact(t->request_fd, data, length, "write");
     return frame_recv_u32(t->reply_fd, "read reply");
 }

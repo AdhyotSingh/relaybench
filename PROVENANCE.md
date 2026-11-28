@@ -36,7 +36,7 @@ the course repository's Git history.
 
 No benchmark behavior was changed in M1.
 
-**M2–M3 changes (local, pending review):**
+**M2–M3 changes (published in commit `0fdf06b`):**
 - The single coursework source file `ipcbench.c` was split into modules for
   the CLI, benchmark timing and verification, the transport lifecycle,
   stream transports, shared memory, receiver workloads, exact-length I/O and
@@ -58,6 +58,19 @@ No benchmark behavior was changed in M1.
   - the expanded tests and the harness self-tests
 - The payload source changed from `/dev/urandom` to a seeded deterministic
   generator.
+
+**M4 changes:** fail-stop peer-failure handling:
+- a client supervisor thread that is the sole reaper of the service
+- `PR_SET_PDEATHSIG` with the fork-race check
+- robust shared-memory mutex handling
+- all-or-nothing CSV output
+- test-only fault sites (`src/fault.c`, `include/fault.h`)
+- the deterministic peer-failure suite (`tests/peer_failure.py`) and the output-integrity tests (`tests/output_test.py`)
+- an extended test harness (grace period and orphan reaping)
+
+New files are written for RelayBench. `proc.c`, `transport.c`,
+`transport_shm.c`, `transport_fd.c`, `workload.c`, `benchmark.c` and
+`main.c` were modified.
 
 ### Course-provided CRC-32 implementation
 
@@ -105,6 +118,9 @@ course-provided CRC-32 files.
     configurable shared-memory slot, the receiver workloads, the CLI
     extensions, the fault hooks, the new and rewritten tests, and the
     documentation updates. It also ran the M2–M3 validation.
+  - In M4, wrote the failure-handling changes, the fault sites, the
+    peer-failure tests and the documentation updates, and ran the M4
+    validation.
 - **ChatGPT (OpenAI):** technical advisor and milestone reviewer. It wrote
   the milestone requirements and reviewed the audit results.
 

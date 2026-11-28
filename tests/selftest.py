@@ -85,6 +85,15 @@ try:
         assert_group_gone(read_pgid(marker))
         case('leftover child detected and killed')
 
+        # 2b. Grace period: a group member that finishes exiting shortly after
+        #     the client is accepted with grace, and its exit time measured.
+        marker = os.path.join(tmp, 'grace.pgid')
+        p = bounded.run(['sh', '-c', f'echo $$ > {marker}; sleep 0.3 & exit 0'],
+                        timeout=10, grace=3)
+        assert p.returncode == 0 and 0.2 < p.group_empty_s < 3, p.group_empty_s
+        read_pgid(marker)
+        case('grace period: late-exiting member accepted, exit time measured')
+
         # 3a. Simulated sanitizer reports (text only, no instrumentation).
         for m in bounded.SANITIZER_MARKERS:
             expect_rejected([sys.executable, '-c',

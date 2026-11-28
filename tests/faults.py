@@ -9,8 +9,8 @@
 2. Test-only fault hooks (`ipcbench-fault`, built with -DRELAYBENCH_FAULTS):
    corrupted replies, corrupted private copies, and abrupt service exit on
    the stream transports. The client must reject each one, exit nonzero, and
-   leave no process behind. Abrupt service exit is not tested on shm: that is
-   the known peer-death limitation deferred to M4.
+   leave no process behind. Peer death on every transport, including shm, is
+   covered by tests/peer_failure.py.
 """
 import os
 from pathlib import Path
@@ -88,7 +88,9 @@ with tempfile.TemporaryDirectory() as tmp:
             for n in (1, 4, 30):
                 p = run(FAULT_BINARY, [t, w, 5, 1, out], {'RELAYBENCH_FAULT': f'exit:{n}'})
                 assert p.returncode == 1, (t, w, n, p.returncode, p.stderr)
-                assert ('Broken pipe' in p.stderr or 'Connection reset' in p.stderr), p.stderr
+                # Either the client's stream I/O or its supervisor notices first.
+                assert ('Broken pipe' in p.stderr or 'Connection reset' in p.stderr
+                        or 'exited with status 3 unexpectedly' in p.stderr), p.stderr
                 case('service exit -> client fails with EOF/EPIPE, no leftovers')
 
 total = sum(counts.values())

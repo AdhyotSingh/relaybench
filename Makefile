@@ -3,10 +3,10 @@ CFLAGS = -O2 -std=c11 -Wall -Wextra -Wpedantic
 CPPFLAGS = -Iinclude
 LDLIBS = -pthread
 LIB = src/benchmark.c src/transport.c src/transport_fd.c \
-      src/transport_shm.c src/workload.c src/io.c src/proc.c src/crc32.c
+      src/transport_shm.c src/workload.c src/io.c src/proc.c src/fault.c src/crc32.c
 SRC = src/main.c $(LIB)
 HDR = include/benchmark.h include/transport.h include/workload.h \
-      include/io.h include/proc.h include/crc32.h
+      include/io.h include/proc.h include/fault.h include/crc32.h
 PYTHON = python3 -B
 
 SAN_CFLAGS = -O1 -g -std=c11 -Wall -Wextra -Wpedantic \
@@ -42,6 +42,8 @@ test: ipcbench ipcbench-fault protocol-test crc-test
 	./protocol-test
 	$(PYTHON) tests/copy_evidence.py
 	$(PYTHON) tests/stale_mutation.py
+	$(PYTHON) tests/peer_failure.py
+	$(PYTHON) tests/output_test.py
 
 crc-test:
 	$(PYTHON) tests/crc_reference.py
@@ -65,6 +67,8 @@ sanitize: ipcbench-asan ipcbench-fault-asan protocol-test-asan
 	$(SAN_ENV) ./protocol-test-asan
 	$(SAN_ENV) IPCBENCH=./ipcbench-asan $(PYTHON) tests/test.py
 	$(SAN_ENV) IPCBENCH=./ipcbench-asan IPCBENCH_FAULT=./ipcbench-fault-asan NO_PRELOAD=1 $(PYTHON) tests/faults.py
+	$(SAN_ENV) IPCBENCH_FAULT=./ipcbench-fault-asan $(PYTHON) tests/peer_failure.py
+	$(SAN_ENV) IPCBENCH_FAULT=./ipcbench-fault-asan $(PYTHON) tests/output_test.py
 
 check: strict test selftest sanitize
 

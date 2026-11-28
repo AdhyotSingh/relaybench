@@ -2,7 +2,7 @@
 
 **Linux IPC Performance Laboratory**
 
-> Provisional README (milestones M2–M3). It describes what is implemented
+> Provisional README (milestones M2–M4). It describes what is implemented
 > today. Planned features are listed separately and are not yet available.
 > No performance results are published yet.
 
@@ -17,7 +17,7 @@ combined with three receiver workloads, giving nine configurations.
 |---|---|---|
 | `pipe` | Two anonymous pipes (request, reply), created before `fork()` | Client `write()` → kernel pipe buffer → service `read()` |
 | `socket` | `socketpair(AF_UNIX, SOCK_STREAM, 0)`, one full-duplex descriptor per side | Client `write()` → kernel socket buffer → service `read()` |
-| `shm` | One anonymous `MAP_SHARED` mapping: process-shared mutex and condition variable, protocol flags and one data slot of run-time capacity | Client `memcpy()` into the slot; the service consumes the slot in place |
+| `shm` | One anonymous `MAP_SHARED` mapping: process-shared mutex and condition variable, protocol flags and one data slot of run-time capacity; the mutex is robust (see Failure handling) | Client `memcpy()` into the slot; the service consumes the slot in place |
 
 `pipe` and `socket` share the same stream framing and exact-length I/O code
 (`src/io.c`). A request is a 4-byte length followed by the payload, and the
@@ -111,6 +111,81 @@ coursework version read the payload from `/dev/urandom`.
   clock stops. A mismatch is fatal.
 - Raw per-sample latencies go to the CSV, and a summary goes to stderr.
 
+## Failure handling (fail-stop)
+
+If either process terminates unexpectedly, or shared state can no longer be
+trusted, the benchmark **stops**:
+- It prints a diagnostic.
+- It exits with status 1.
+- It leaves no service process behind.
+- It produces no `OUTPUT.csv`.
+
+Nothing is recovered, repaired or continued. This is not production fault
+tolerance, and there is no automatic state recovery. Three independent
+mechanisms provide this behavior:
+
+| Failure | Mechanism | Depends on shared-memory locks? |
+|---|---|---|
+| Service dies (any transport, any protocol state) | **Supervisor thread** in the client (`src/proc.c`), started right after `fork()`. It is the only code that reaps the service. It blocks in `waitid(WEXITED \| WNOWAIT)`, so an exit the client did not announce aborts the client with `_exit(1)` even while the main thread is stuck in a shared-memory wait. | No |
+| Client dies (any transport) | **`PR_SET_PDEATHSIG(SIGKILL)`** requested by the service before it enters the protocol. The parent PID is captured before `fork()`. If `getppid()` no longer matches after registration, the client died in the fork/registration window and the service exits. | No |
+| Peer dies holding the shm mutex | **Robust process-shared mutex.** A lock, or the re-lock inside `pthread_cond_wait`, that returns `EOWNERDEAD` or `ENOTRECOVERABLE` is fatal. `pthread_mutex_consistent()` is never called, because no invariant of the half-updated slot state can be restored. Nothing is unlocked that was not owned. | Yes (defense in depth) |
+
+Additional rules:
+- **Layering:** condition variables are not robust. A waiter whose peer dies
+  *without* holding the mutex is never woken, so the bound on detection comes
+  from the first two mechanisms, not from the robust mutex. The tests switch
+  each layer off in turn to show this.
+- **Stream transports:** they also see EOF, `EPIPE` or `ECONNRESET`, and
+  whichever detection happens first ends the run. `SIGPIPE` stays ignored.
+- **Single reaper:** the supervisor alone reaps the service. It reaps only
+  while holding its own (process-private) mutex, after `WNOWAIT` has shown
+  the exit. Any `kill()` of the service is issued under that mutex while the
+  service is unreaped, so a recycled PID is never signaled.
+- **Normal shutdown:** one 5 s deadline (CLOCK_MONOTONIC) starts *before*
+  the shutdown request and covers both delivering the request and the
+  service's exit. The client announces the exit to the supervisor first.
+  - For `shm`, the request takes the shared mutex with
+    `pthread_mutex_clocklock` against that deadline.
+  - For streams, the request is a 4-byte write into a kernel buffer that the
+    synchronous protocol guarantees is empty.
+  - At the deadline the service is SIGKILLed and the run fails.
+- **Other client exits:** a client error after `fork()` runs an exit hook that
+  SIGKILLs the service and waits up to 5 s for it to be reaped.
+- **Cleanup after abnormal exit:** shared-memory synchronization objects are
+  destroyed only after a normal service exit. After an abnormal one they are
+  only unmapped, because destroying an object abandoned mid-operation is not
+  safe.
+- **Output is all-or-nothing** for regular files. Rows are written to
+  `OUTPUT.csv.partial.PID` in the same directory, which is renamed to
+  `OUTPUT.csv` only after the service has exited cleanly. Failure paths
+  remove the partial file.
+  - Non-regular outputs (devices, FIFOs, symlinks) are written in place; for
+    those, the exit status is the only completeness signal.
+  - A client killed by SIGKILL cannot remove its partial file, but it never
+    creates or replaces `OUTPUT.csv`.
+  - A failed run never replaces an existing `OUTPUT.csv`.
+  - The temporary file is created with `O_EXCL`, so it never reuses an
+    existing file.
+  - A failed `rename()` exits 1.
+  - Publication is atomic within the file system but not crash-durable:
+    there is no `fsync`.
+- **Diagnostics:** the supervisor removes the partial output *before*
+  writing its one-line diagnostic. If stderr were a pipe that nobody drains,
+  that write could block. The runner and tests send stderr to regular files.
+
+**Bounds and limits.**
+- **What is bounded:** detection of a peer's *death*. It is driven by the
+  kernel's exit notification, with no polling and no per-message timeouts.
+  The test suite asserts a 2 s bound. Observed injection-to-cleanup times
+  were milliseconds; see [docs/validation.md](docs/validation.md). This is
+  not a hard real-time guarantee.
+- **What is not bounded:** a peer that is alive but stalls *during an
+  ordinary exchange* (stopped, deadlocked, or descheduled indefinitely). It
+  is not detected, and the external test-harness or runner timeout is the
+  safeguard. Only shutdown has a deadline (5 s).
+- **Platform:** `PR_SET_PDEATHSIG` is Linux-specific. It fires when the
+  thread that called `fork()` (the client's main thread) exits.
+
 ## Build and run (Linux)
 
 ```sh
@@ -185,7 +260,8 @@ src/transport_fd.c   pipe and Unix-socket transports
 src/transport_shm.c  single-slot shared-memory transport
 src/workload.c       handoff/copy/crc receivers, copy verification, payload
 src/io.c             exact-length I/O and stream framing
-src/proc.c           fatal errors, SIGPIPE, service registration and reaping
+src/proc.c           fail-stop errors, SIGPIPE, supervisor thread, PDEATHSIG
+src/fault.c          test-only fault sites (empty unless -DRELAYBENCH_FAULTS)
 src/crc32.c, include/crc32.h   course-provided CRC-32, unchanged
 include/*.h          module interfaces
 tests/               see Testing
@@ -210,11 +286,11 @@ bare-metal Linux.
 
 | Command | What it checks |
 |---|---|
-| `make test` | CRC reference test, end-to-end suite (`tests/test.py`), fault injection (`tests/faults.py`), copy-verification protocol test (`tests/protocol_test.c`), optimized-copy evidence (`tests/copy_evidence.py`), stale-buffer mutation test (`tests/stale_mutation.py`) |
+| `make test` | CRC reference test, end-to-end suite (`tests/test.py`), fault injection (`tests/faults.py`), copy-verification protocol test (`tests/protocol_test.c`), optimized-copy evidence (`tests/copy_evidence.py`), stale-buffer mutation test (`tests/stale_mutation.py`), deterministic peer-failure suite (`tests/peer_failure.py`) |
 | `make crc-test` | `crc32.c` against Python's `zlib.crc32` (fixed seed) |
 | `make strict` | Benchmark and fault-hook builds with `-Werror` |
 | `make selftest` | Negative controls for the test harness itself |
-| `make sanitize` | End-to-end and fault-hook suites under ASan + UBSan |
+| `make sanitize` | Protocol, end-to-end, fault-hook and peer-failure suites under ASan + UBSan |
 | `make check` | All of the above |
 
 - **End-to-end suite:**
@@ -234,6 +310,12 @@ bare-metal Linux.
   - The `ipcbench-fault` build, compiled with `-DRELAYBENCH_FAULTS`, adds
     test-only hooks: corrupted replies, corrupted private copies, and abrupt
     service exit. The benchmark binary contains none of these hooks.
+- **Peer failure:** deterministic fault sites SIGKILL the service or the
+  client at precise protocol states, on every transport and workload, with
+  no sleeps. The tests confirm that the fault fired, the survivor's status
+  and diagnostic, the latency, that no live process remains, and that no
+  output file was produced. Layer-isolation and negative controls are
+  included.
 - **Harness protection:** every invocation runs in its own process group,
   under a time limit, with leftover-process and sanitizer-report detection.
 
@@ -242,10 +324,12 @@ counts and results.
 
 ## Current limitations
 
-- **Shared-memory peer death:** if either shared-memory process dies
-  unexpectedly, the other can block forever. A client killed with SIGKILL
-  leaves the service orphaned and blocked. `pipe` and `socket` services exit
-  on EOF. This is deferred to M4.
+- **Live but stalled peers are not detected** during the run (see Failure
+  handling). Only peer *death* is bounded.
+- **ENOTRECOVERABLE handling is untested.** It is handled in code, but the
+  two-process protocol never unlocks an owner-dead mutex, so no test can
+  reach it.
+- **Linux-only** lifecycle protection (`PR_SET_PDEATHSIG`, `waitid`).
 - **`handoff` is asymmetric across transports** (see above). Do not compare
   `shm` and stream `handoff` latencies as equivalent work.
 - **No overlap:** one slot, one outstanding request, no batching or
@@ -259,7 +343,6 @@ counts and results.
 
 ## Planned work (not implemented)
 
-- Lifecycle hardening: peer-death detection and recovery (M4).
 - Controlled repeated experiments with environment metadata and CPU affinity
   (M5).
 - Statistical analysis and reporting (M6).

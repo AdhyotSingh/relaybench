@@ -1,6 +1,8 @@
 # Validation record
 
-Milestones M2–M3 (modular transports, receiver workloads, Unix sockets).
+Milestones M2–M4. M2–M3 (modular transports, receiver workloads, Unix
+sockets) are published. M4 (fail-stop peer-failure handling) is recorded in
+sections 13–14.
 Validation was executed on 2026-11-28 against the M2–M3 working tree, and
 re-run after the pre-publication review fixes (section 12). This supersedes
 the M1 record; section 10 summarizes what M1 established.
@@ -200,7 +202,7 @@ fails.
 - Timed and warmup copy exchanges perform no checksum or comparison.
   Verification happens only through the separate untimed control request.
 
-## 9. Peer death [NEW]
+## 9. Peer death before M4 [NEW, superseded by section 13]
 
 | Transport | Client SIGKILLed mid-run (arm64, `--init`) | Surviving service after 1 s |
 |---|---|---|
@@ -293,3 +295,236 @@ verified message #8 (199 B):
 | `make test` | 0 | 0 | 136 + 69 + 66 checks + 2 + 4 |
 | `make selftest` | 0 | 0 | 11 controls |
 | `make sanitize` | 0 | 0 | protocol test (66) + 136 + 57, with no sanitizer reports |
+
+## 13. M4: fail-stop peer-failure handling [NEW]
+
+Executed on 2026-11-28 on the M4 working tree:
+- Native arm64: `relaybench-dev:arm64-m3`, rebuilt from the Dockerfile.
+- amd64 under translation: `cs537:latest`.
+
+The same `logs/m4/validate.sh` was used in both, run with `--init` and
+`--network none`.
+
+### Regression gates
+
+| Step | Cases | arm64 exit | amd64 exit |
+|---|---|---|---|
+| `make`, `make strict` (benchmark and fault builds, `-Werror`) | — | 0 | 0 |
+| `make crc-test` | 2,917 | 0 | 0 |
+| `make test`: end-to-end | 136 | 0 | 0 |
+| `make test`: fault injection, including the `LD_PRELOAD` shim | 69 | 0 | 0 |
+| `make test`: copy-verification protocol | 66 checks | 0 | 0 |
+| `make test`: copy evidence and stale-buffer mutation | 2 + 4 | 0 | 0 |
+| `make test`: peer failure | 32 scenarios + 18 positive controls | 0 | 0 |
+| `make test`: output integrity and shutdown deadline (`tests/output_test.py`) | 15 | 0 | 0 |
+| `make selftest` | 12 controls (one new: grace-period acceptance) | 0 | 0 |
+| `make sanitize` (ASan + UBSan: protocol, end-to-end, fault hooks without the shim, peer failure, output) | 66 + 136 + 57 + 50 + 15 | 0 | 0 |
+| Peer-failure suite repeated 5 more times | 5 × 50 | 0 (each) | 0 (each) |
+| Valgrind `--trace-children=yes`, all 9 combinations (section 6 command) | 9 | n/a | 0 each, no output |
+| Valgrind on a failure path (`svc-begin:3`, shm copy, fault build) | 1 | n/a | 1 (expected fail-stop), 0 Valgrind errors |
+
+Build separation was checked with `strings` and `nm` on both architectures:
+- `ipcbench`: 0 fault strings.
+- `ipcbench-fault`: 5 fault strings.
+- `ipcbench-asan`: `__asan_init` present, no fault strings.
+
+ASan and UBSan reported nothing. As before, that does not establish
+concurrency correctness.
+
+### Deterministic failure injection (`tests/peer_failure.py`)
+
+Fault sites (`src/fault.c`) fire at fixed protocol positions, with no
+sleeps:
+- `svc-*` sites count the service's data messages.
+- `cli-*` sites count the client's data messages.
+
+With `--slot-size 4096`, shm message 5 has 2 chunks and message 7 has 3.
+Stream message 13 (524,289 B) is larger than every kernel buffer and the
+256 KiB read limit, so its first read is always partial.
+
+The harness is a child subreaper (`PR_SET_CHILD_SUBREAPER`). A service
+orphaned by its client's death is therefore reparented to the harness,
+which reaps it and records how it died. Zombies never count as live.
+
+For every scenario the suite asserts:
+- The `FAULT-INJECTED` marker is present.
+- The survivor's status (client exit 1, or client `SIGKILL` with exactly
+  one reaped orphan).
+- The expected diagnostic.
+- The latency from injection to the survivor being gone is under 2 s
+  (CLOCK_MONOTONIC on both sides).
+- No live process remains in the process group.
+- `OUTPUT.csv` was not created. Where the client survives, the
+  `.partial.PID` file was also removed.
+
+The 18 positive controls are the fault build with nothing armed, on all
+nine combinations, both with and without the layer-isolation knobs. Each
+must succeed and produce its CSV.
+
+Representative run (arm64, from `make test`, final pre-publication gate):
+
+| category | scenario | transport | workload | fault | observed | injection -> survivor gone | processes |
+|---|---|---|---|---|---|---|---|
+| handled | shm svc before first message | shm | handoff | svc-start:1 | client exit 1; detected by supervisor (waitid) | 1.04 ms | none left |
+| handled | shm svc dies holding mutex | shm | copy | svc-begin:3 | client exit 1; detected by supervisor (waitid) | 1.37 ms | none left |
+| handled | shm svc dies mid multi-chunk | shm | crc | svc-chunk:7 | client exit 1; detected by supervisor (waitid) | 4.29 ms | none left |
+| handled | shm svc dies before reply | shm | handoff | svc-reply:5 | client exit 1; detected by robust mutex (EOWNERDEAD) | 1.22 ms | none left |
+| handled | shm svc dies while idle (cond_wait) | shm | copy | cli-kill-service:4 | client exit 1; detected by supervisor (waitid) | 1.29 ms | none left |
+| handled | shm svc dies in timed sweep | shm | crc | svc-begin:40 | client exit 1; detected by supervisor (waitid) | 5.57 ms | none left |
+| handled | shm svc orderly exit 3 | shm | handoff | exit:3 | client exit 1; detected by supervisor (waitid) | 1.34 ms | none left |
+| handled | shm client dies before service starts | shm | handoff | cli-start:1 | client SIGKILL; service signal 9 | 1.05 ms | orphan reaped by harness |
+| handled | shm fork/PDEATHSIG race (forced) | shm | copy | cli-race:1 | client SIGKILL; service exit 1 | 0.98 ms | orphan reaped by harness |
+| handled | shm client dies holding mutex | shm | crc | cli-locked:3 | client SIGKILL; service signal 9 | 4.01 ms | orphan reaped by harness |
+| handled | shm client dies mid multi-chunk | shm | handoff | cli-chunk:5 | client SIGKILL; service signal 9 | 1.42 ms | orphan reaped by harness |
+| handled | shm client dies awaiting reply | shm | copy | svc-kill-parent:4 | client SIGKILL; service signal 9 | 1.36 ms | orphan reaped by harness |
+| handled | pipe svc dies mid header | pipe | crc | svc-header:3 | client exit 1; detected by supervisor (waitid) | 5.15 ms | none left |
+| handled | pipe svc dies mid payload | pipe | copy | svc-chunk:13 | client exit 1; detected by stream EOF/EPIPE | 0.77 ms | none left |
+| handled | pipe svc dies before reply | pipe | handoff | svc-reply:4 | client exit 1; detected by stream EOF/EPIPE | 1.43 ms | none left |
+| handled | pipe svc before first message | pipe | crc | svc-start:1 | client exit 1; detected by supervisor (waitid) | 0.93 ms | none left |
+| handled | pipe svc dies while idle | pipe | copy | cli-kill-service:4 | client exit 1; detected by stream EOF/EPIPE | 1.10 ms | none left |
+| handled | socket svc dies mid header | socket | handoff | svc-header:3 | client exit 1; detected by stream EOF/EPIPE | 1.26 ms | none left |
+| handled | socket svc dies mid payload | socket | crc | svc-chunk:13 | client exit 1; detected by supervisor (waitid) | 4.01 ms | none left |
+| handled | socket svc dies before reply | socket | copy | svc-reply:4 | client exit 1; detected by stream EOF/EPIPE | 0.71 ms | none left |
+| handled | socket svc before first message | socket | handoff | svc-start:1 | client exit 1; detected by supervisor (waitid) | 0.84 ms | none left |
+| handled | socket svc dies while idle | socket | crc | cli-kill-service:4 | client exit 1; detected by stream EOF/EPIPE | 3.96 ms | none left |
+| handled | pipe client dies mid payload | pipe | crc | cli-chunk:5 | client SIGKILL; service signal 9 | 4.67 ms | orphan reaped by harness |
+| handled | pipe client dies awaiting reply | pipe | copy | svc-kill-parent:4 | client SIGKILL; service signal 9 | 1.39 ms | orphan reaped by harness |
+| handled | pipe fork/PDEATHSIG race (forced) | pipe | copy | cli-race:1 | client SIGKILL; service exit 1 | 1.08 ms | orphan reaped by harness |
+| handled | socket client dies mid payload | socket | handoff | cli-chunk:5 | client SIGKILL; service signal 9 | 1.09 ms | orphan reaped by harness |
+| handled | socket client dies awaiting reply | socket | crc | svc-kill-parent:4 | client SIGKILL; service signal 9 | 3.59 ms | orphan reaped by harness |
+| handled | socket fork/PDEATHSIG race (forced) | socket | crc | cli-race:1 | client SIGKILL; service exit 1 | 1.00 ms | orphan reaped by harness |
+| layer-isolation | robust mutex, client side (watchdog passive) | shm | copy | svc-chunk-signaled:7 | client exit 1; EOWNERDEAD from pthread_cond_wait | 0.99 ms | none left |
+| layer-isolation | robust mutex, service side (PDEATHSIG off) | shm | crc | cli-header-signaled:3 | client SIGKILL; service exit 1 | 4.40 ms | orphan reaped by harness |
+| negative-control | negative control: no watchdog -> hang | shm | handoff | svc-begin:3 | harness: timed out | n/a (no detection by design) | group killed by harness |
+| negative-control | negative control: no PDEATHSIG -> orphan | shm | crc | cli-locked:3 | harness: outlived | n/a (no detection by design) | group killed by harness |
+
+**Latency, by category** (injection marker → survivor gone, CLOCK_MONOTONIC).
+These are the final-gate runs: `make test` plus 5 repeats, i.e. 6 runs per
+architecture, and the sanitizer run.
+
+| Category | Rows per run | arm64 (6 runs) n / min / median / max | amd64, translated (6 runs) | arm64 ASan+UBSan (1 run) |
+|---|---|---|---|---|
+| Handled peer failures (default protections) | 28 | 168 / 0.42 / 1.29 / 10.15 ms | 168 / 2.57 / 12.66 / 41.91 ms | 28 / 2.16 / 6.64 / 986.90 ms |
+| Layer isolation (one protection disabled) | 2 | 12 / 0.67 / 2.60 / 5.00 ms | 12 / 8.90 / 10.87 / 12.48 ms | 2 / 936.98 / 955.01 / 973.05 ms |
+| Negative controls (protection disabled, failure not detected by design) | 2 | — | — | — |
+| Positive controls (no fault) | 18 | — | — | — |
+
+- **Negative controls have no latency.** They end only through the harness
+  timeout (3 s) or the leftover-process detection, and are reported as
+  such.
+- **The sanitizer column includes ASan/LSan process-exit work.**
+- **Reconciliation of the earlier figure:** the M4 report quoted "180
+  observations, median 1.34 ms". That was 168 handled + 12 layer-isolation
+  rows pooled together. Split by category, those same pre-review logs give
+  handled n=168, 0.35 / 1.34 / 10.78 ms, and layer isolation n=12,
+  0.63 / 2.44 / 4.97 ms.
+
+Observations:
+- **Which detection fires first is a race between independent mechanisms.**
+  The supervisor, the robust mutex and stream EOF/EPIPE all detect the same
+  failures, and any of them ends the run. The tests accept any of them;
+  each one is exercised.
+- **The fork/registration race is covered.**
+  - `cli-start:1` usually kills the client before the service has called
+    `prctl`, and the service then exits through the `getppid()` check.
+  - `cli-race:1` forces this path deterministically. The service blocks on
+    a pipe until the client is certainly dead, then registers.
+- **Layer isolation:**
+  - With the watchdog passive, the client's robust mutex reports
+    `EOWNERDEAD` from `pthread_cond_wait`.
+  - With PDEATHSIG off, the service's robust mutex catches a client that
+    died holding the mutex.
+- **Negative controls** show that each layer is necessary:
+  - With no watchdog, a service death while the client sleeps in
+    `pthread_cond_wait` hangs until the harness timeout.
+  - With no PDEATHSIG, a client death leaves a live orphan, which the
+    harness detects.
+- **`ENOTRECOVERABLE` is not exercised.** It is handled in code, but this
+  protocol never unlocks an owner-dead mutex, so no test reaches it.
+
+### Normal-path overhead (smoke check only)
+
+Per-exchange additions:
+- The robust mutex: glibc maintains the per-thread robust list on each lock
+  and unlock, adding a few user-space stores and no system call when
+  uncontended.
+- The client is now multi-threaded (supervisor thread), which disables
+  glibc's single-thread fast paths.
+
+Added once per run:
+- `prctl`
+- thread creation
+- the `lstat`/`rename` for output
+
+There are no timed waits, polling or liveness checks per message: the
+supervisor sleeps in `waitid()`.
+
+A before/after smoke check (`logs/m4/smoke.py`, not published):
+- Builds compared: the M3 commit `0fdf06b` and M4.
+- Configuration: 5 alternating rounds × 5,000 samples, sizes 64 B and
+  64 KiB, handoff and crc, on each transport, arm64.
+- Result: M4/M3 median ratios between 0.989 and 1.032.
+
+This rules out a severe regression only. It is a single uncontrolled run in
+a VM, not a performance result.
+
+## 14. M4 pre-publication review [NEW]
+
+Findings and corrections. All are in the published M4 commit. The gate in
+section 13 was re-run after these fixes, on arm64 and translated amd64, all
+exit 0.
+
+1. **The shutdown deadline started too late.** It began only after the
+   shutdown request had been sent. For `shm`, sending the request takes the
+   shared mutex, which could block indefinitely if a live service held it.
+   Fixes:
+   - The 5 s deadline is now taken before the request.
+   - For `shm`, the request is delivered with
+     `pthread_mutex_clocklock(CLOCK_MONOTONIC, deadline)`.
+   - The exit wait uses the same deadline.
+   - For streams, the 4-byte request cannot block: the protocol is
+     synchronous, so the buffer is empty.
+
+   Test: `svc-stall-shutdown`, where the service stays alive but stops on
+   receiving the request (`shm`: holding the mutex). The service is killed
+   at 5.04–5.06 s on all three transports.
+
+   Scope note: a mutex held by a live service at the moment shutdown starts
+   cannot be produced deterministically in this protocol. The service is
+   idle in `pthread_cond_wait` whenever the client is outside an exchange,
+   so only a spurious wakeup could lead to it. That branch was checked by
+   review only. A live peer that stalls *during an ordinary exchange* is
+   still not detected (documented).
+2. **Data race on the output path.** The partial-output path was published
+   to the supervisor thread through plain globals. It is now copied into
+   supervisor-owned storage under the supervisor mutex, and read under the
+   same mutex. The exit hook uses the same storage.
+3. **Failure-path ordering.** The supervisor wrote its diagnostic before
+   removing the partial output. It now removes the partial file first, then
+   makes one `write(2)`. A stderr pipe that nobody drains can still block
+   that write (documented).
+
+**Reviewed with no change needed:**
+- Supervisor-creation failure: the client kills and reaps the child itself,
+  with no supervisor involved.
+- The supervisor's state is reset only while no supervisor is running.
+- The exit announcement precedes the shutdown request.
+- A crash during shutdown is reported through the exit status.
+- Reaping has a single owner, and `kill()` is issued only under the mutex
+  while the service is unreaped.
+- The rename happens only after a clean service exit and a successful
+  `fclose()`.
+
+**New output-integrity tests** (`tests/output_test.py`, 15 cases):
+- A successful run replaces an existing `OUTPUT`.
+- A failed run keeps an existing `OUTPUT` and removes its partial file.
+- A client SIGKILL leaves `OUTPUT` untouched and at most an
+  `OUTPUT.partial.PID` file.
+- A real `rename()` failure is reported with exit 1, and the partial file is
+  removed.
+- A directory `OUTPUT` is rejected.
+- A symlink `OUTPUT` is written through in place (documented limitation).
+- The stalled-shutdown deadline on each transport.
+
+`rename()` publication is atomic within the file system, but it is not
+crash-durable.

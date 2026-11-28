@@ -27,6 +27,7 @@ typedef struct {
     size_t max_message;         /* largest data message; immutable */
     size_t slot;                /* shm slot capacity; immutable after init */
     pid_t child;
+    unsigned long sent;         /* client: data messages sent (fault sites) */
     /* Stream transports, client side (the same descriptor for a socket). */
     int request_fd, reply_fd;
     /* Stream transports, service side. */
@@ -57,6 +58,12 @@ void fd_cleanup(transport *t);
 void shm_init(transport *t);
 void shm_serve(transport *t, workload *w);
 uint32_t shm_exchange(transport *t, const unsigned char *data, uint32_t length);
-void shm_cleanup(transport *t);
+/* Deliver the shutdown request, taking the mutex with an absolute
+ * CLOCK_MONOTONIC deadline. Returns 0 if delivered, -1 on timeout. */
+struct timespec;
+int shm_request_shutdown(transport *t, const struct timespec *deadline);
+/* peer_ok: the peer exited normally, so the mutex and condition variable
+ * can be destroyed; otherwise they are only unmapped. */
+void shm_cleanup(transport *t, int peer_ok);
 
 #endif

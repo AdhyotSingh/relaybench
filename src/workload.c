@@ -1,9 +1,11 @@
 #define _GNU_SOURCE
 #include "workload.h"
 #include "crc32.h"
+#include "fault.h"
 #include "io.h"
 #include "proc.h"
 #include <inttypes.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,24 +21,6 @@ static inline void keep_stores(const void *p) {
     __asm__ __volatile__("" : : "r"(p) : "memory");
 }
 
-#ifdef RELAYBENCH_FAULTS
-/* Test-only fault hooks, compiled into `ipcbench-fault` but never into the
- * benchmark binary. RELAYBENCH_FAULT=KIND:N acts on the Nth data message:
- *   reply:N  reply value is corrupted (bit 0 flipped)
- *   copy:N   one byte of the private copy is corrupted after receipt
- *   exit:N   the service exits abruptly instead of receiving the message */
-static char fault_kind[16];
-static unsigned long fault_at;
-static void fault_load(void) {
-    const char *spec = getenv("RELAYBENCH_FAULT");
-    if (!spec) return;
-    if (sscanf(spec, "%15[a-z]:%lu", fault_kind, &fault_at) != 2 || !fault_at)
-        fail("bad RELAYBENCH_FAULT: %s", spec);
-}
-static int fault_now(const workload *w, const char *kind) {
-    return fault_at && w->messages == fault_at && !strcmp(fault_kind, kind);
-}
-#endif
 
 int workload_parse(const char *name, workload_kind *out) {
     if (!strcmp(name, "handoff") || !strcmp(name, "transfer")) *out = WL_HANDOFF;
@@ -71,9 +55,6 @@ void workload_init(workload *w, workload_kind kind, size_t max_message, uint64_t
         w->scratch = malloc(RB_SCRATCH_BYTES);
         if (!w->scratch) die("malloc scratch");
     }
-#ifdef RELAYBENCH_FAULTS
-    fault_load();
-#endif
 }
 
 void workload_destroy(workload *w) {
@@ -86,9 +67,8 @@ void workload_begin(workload *w, uint32_t length) {
     if (!length || length > w->max_message)
         fail("service: invalid message length %" PRIu32, length);
     w->messages++;
-#ifdef RELAYBENCH_FAULTS
-    if (fault_now(w, "exit")) _exit(3);
-#endif
+    if (fault_armed("exit", w->messages)) { fault_mark("exit", w->messages); _exit(3); }
+    fault_point("svc-begin", w->messages);
     w->length = length;
     w->received = 0;
     w->crc = 0;
@@ -107,7 +87,9 @@ unsigned char *workload_stream_target(workload *w, size_t *max) {
 void workload_stream_commit(workload *w, const unsigned char *p, size_t k) {
     if (w->kind == WL_CRC) w->crc = crc32_update(w->crc, p, k);
     else if (w->kind == WL_COPY) keep_stores(p);
+    int first = w->received == 0;
     w->received += (uint32_t)k;
+    if (first && w->received < w->length) fault_point("svc-chunk", w->messages);
 }
 
 void workload_chunk(workload *w, const unsigned char *chunk, size_t n) {
@@ -122,15 +104,26 @@ void workload_chunk(workload *w, const unsigned char *chunk, size_t n) {
         w->crc = crc32_update(w->crc, chunk, n);
         break;
     }
+    int first = w->received == 0;
     w->received += (uint32_t)n;
+    if (first && w->received < w->length) fault_point("svc-chunk", w->messages);
 }
 
 uint32_t workload_reply(workload *w) {
     uint32_t reply = w->kind == WL_CRC ? w->crc : w->received;
     w->last_length = w->length;
+    fault_point("svc-reply", w->messages);
 #ifdef RELAYBENCH_FAULTS
-    if (fault_now(w, "reply")) reply ^= 1u;
-    if (fault_now(w, "copy") && w->dest) w->dest[w->length / 2] ^= 0x01;
+    if (fault_armed("svc-kill-parent", w->messages)) {
+        /* The client is blocked waiting for this reply. */
+        fault_mark("svc-kill-parent", w->messages);
+        kill(getppid(), SIGKILL);
+    }
+    if (fault_armed("reply", w->messages)) { fault_mark("reply", w->messages); reply ^= 1u; }
+    if (fault_armed("copy", w->messages) && w->dest) {
+        fault_mark("copy", w->messages);
+        w->dest[w->length / 2] ^= 0x01;
+    }
 #endif
     return reply;
 }

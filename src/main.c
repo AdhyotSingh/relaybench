@@ -2,6 +2,7 @@
 /* Command-line parsing and benchmark configuration. */
 #include "benchmark.h"
 #include "crc32.h"
+#include "fault.h"
 #include "proc.h"
 #include <errno.h>
 #include <getopt.h>
@@ -172,6 +173,7 @@ int main(int argc, char **argv) {
     }
 
     proc_init();
+    fault_init();
     if (crc32_selftest()) fail("CRC selftest failed");
     benchmark_run(&c);
     return 0;

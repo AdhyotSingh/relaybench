@@ -1,21 +1,55 @@
 #ifndef RELAYBENCH_PROC_H
 #define RELAYBENCH_PROC_H
-/* Process lifecycle and fatal-error handling. */
+/* Process lifecycle, supervision and fatal-error handling.
+ *
+ * Fail-stop model: any unrecoverable error or unexpected peer termination
+ * ends the benchmark with a diagnostic and a nonzero status. Nothing is
+ * recovered or continued.
+ *
+ * Ownership: after fork() the client starts one supervisor thread. It is the
+ * only code that reaps the service. It blocks in waitid() and needs no
+ * shared-memory lock or condition variable, so it detects service death even
+ * when the client is stuck inside a shared-memory wait. An exit that the
+ * client did not announce with proc_expect_exit() aborts the whole client
+ * with _exit(EXIT_FAILURE). The service is protected against client death by
+ * PR_SET_PDEATHSIG(SIGKILL). */
 #include <sys/types.h>
+#include <time.h>
 
-/* Print what plus strerror(errno) and exit(EXIT_FAILURE). */
 _Noreturn void die(const char *what);
-/* Print a message without errno and exit(EXIT_FAILURE). */
 _Noreturn void fail(const char *fmt, ...);
-/* For pthread-style return codes: die if error is nonzero. */
 void check(int error, const char *what);
 
-/* Once per process, before any fork: ignore SIGPIPE (broken peers surface as
- * EPIPE) and install the exit hook that terminates a registered service. */
+/* Once per process, before fork: ignore SIGPIPE (broken stream peers surface
+ * as EPIPE) and install the exit hook that kills and reaps the service. */
 void proc_init(void);
-/* Parent only: the service to SIGTERM and reap if the client exits early. */
-void proc_register_child(pid_t child);
-/* Parent only: reap the registered service. Returns 0 if it exited with 0. */
-int proc_wait_child(void);
+
+/* Service, first thing after fork(): request SIGKILL on parent death, then
+ * exit if the parent (expected_parent, captured before fork) has already
+ * gone, which closes the fork/registration race. */
+void proc_protect_service(pid_t expected_parent);
+
+/* Client, right after fork(): start supervising the service. */
+void proc_supervise(pid_t child);
+/* Client: the service is about to exit normally (call before shutdown). */
+void proc_expect_exit(void);
+/* Absolute CLOCK_MONOTONIC deadline timeout_ms from now. */
+struct timespec proc_deadline(unsigned timeout_ms);
+/* Client: wait until `deadline` for the announced exit. Returns 0 if the
+ * service exited with status 0. Otherwise prints why, and returns -1 after
+ * the service is dead and reaped (it is SIGKILLed at the deadline). */
+int proc_wait_exit_until(const struct timespec *deadline);
+/* Client: SIGKILL the service if it has not been reaped yet (PID-reuse safe).
+ * The exit is not announced, so the supervisor treats it as unexpected; used
+ * by fault injection. */
+void proc_kill_service(void);
+
+/* Client: a file to unlink if the run fails (the partial output), or NULL.
+ * Published under the supervisor mutex, so the supervisor thread and the
+ * exit hook always see a complete path; the string is copied. */
+void proc_set_discard_path(const char *path);
+
+#define RB_SHUTDOWN_TIMEOUT_MS 5000u
+#define RB_ABORT_TIMEOUT_MS 5000u
 
 #endif

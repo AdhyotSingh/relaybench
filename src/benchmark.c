@@ -1,12 +1,69 @@
 #define _GNU_SOURCE
 #include "benchmark.h"
 #include "crc32.h"
+#include "fault.h"
 #include "io.h"
 #include "proc.h"
+#include <errno.h>
+#include <fcntl.h>
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/stat.h>
 #include <time.h>
+#include <unistd.h>
+
+/* Output is all-or-nothing for regular files: rows go to a private
+ * temporary file next to OUTPUT, which is renamed over OUTPUT only after the
+ * service has exited cleanly. Any failure path removes the temporary file
+ * (exit hook, or the supervisor before it aborts). Non-regular outputs
+ * (devices, FIFOs, symlinks) are written in place; for those, the nonzero
+ * exit status is the only signal that output is incomplete. A client killed
+ * by SIGKILL cannot clean up, and may leave OUTPUT.partial.PID behind; it
+ * never creates OUTPUT. */
+static char tmp_path[4096];
+static int tmp_live;
+
+static FILE *open_output(const char *path) {
+    struct stat st;
+    if (lstat(path, &st) == 0 ? !S_ISREG(st.st_mode) : errno != ENOENT) {
+        FILE *f = fopen(path, "w");
+        if (!f) die("CSV open");
+        return f;
+    }
+    if (snprintf(tmp_path, sizeof tmp_path, "%s.partial.%ld", path, (long)getpid())
+        >= (int)sizeof tmp_path) fail("output path too long");
+    /* O_EXCL: never reuse or truncate an existing file of that name. */
+    int fd = open(tmp_path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
+    if (fd < 0) die("CSV open");
+    tmp_live = 1;
+    proc_set_discard_path(tmp_path);
+    FILE *f = fdopen(fd, "w");
+    if (!f) die("CSV fdopen");
+    return f;
+}
+
+static void commit_output(FILE *f, const char *path) {
+    if (fclose(f)) die("CSV close");    /* flush errors surface here */
+    if (tmp_live) {
+#ifdef RELAYBENCH_FAULTS
+        /* Test-only: make rename() fail for real (a non-empty directory now
+         * occupies the destination name). */
+        if (fault_armed("rename-fail", 1)) {
+            char inner[4200];
+            snprintf(inner, sizeof inner, "%s/blocker", path);
+            if (mkdir(path, 0777) || close(open(inner, O_WRONLY | O_CREAT, 0666)))
+                die("fault rename-fail setup");
+        }
+#endif
+        /* Failure leaves the temporary file registered, so the exit hook
+         * removes it. rename() publishes atomically but is not made
+         * crash-durable (no fsync). */
+        if (rename(tmp_path, path)) die("CSV rename");
+        tmp_live = 0;
+        proc_set_discard_path(NULL);
+    }
+}
 
 static uint64_t now_ns(void) {
     struct timespec t;
@@ -71,8 +128,7 @@ void benchmark_run(const bench_config *c) {
     payload_fill(data, buffer, c->seed);
     for (size_t i = 0; i < c->nsizes; i++)
         expected[i] = expected_reply(c, data, c->sizes[i]);
-    FILE *csv = fopen(c->output, "w");
-    if (!csv) die("CSV open");
+    FILE *csv = open_output(c->output);
 
     /* Correctness pre-flight (untimed). The canonical CRC vector, then each
      * boundary size; the copy workload also verifies its private copy. */
@@ -115,7 +171,7 @@ void benchmark_run(const bench_config *c) {
                 die("CSV write");
     }
     transport_stop(&t);
-    if (fclose(csv)) die("CSV close");
+    commit_output(csv, c->output);
     free(expected);
     free(times);
     free(data);
