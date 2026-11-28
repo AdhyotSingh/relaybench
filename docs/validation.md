@@ -528,3 +528,148 @@ exit 0.
 
 `rename()` publication is atomic within the file system, but it is not
 crash-durable.
+
+## 15. M5: experiment infrastructure and campaigns [NEW]
+
+Executed on 2026-11-28 on the M5 working tree (M4 commit `d556b20` plus
+uncommitted M5 changes).
+
+### Pre-campaign gate (arm64, `relaybench-dev:arm64-m3`, `logs/m5/validate.sh`)
+
+All steps exited 0:
+- `make clean`, `make`, `make strict`
+- `make crc-test`: 2,917 cases.
+- `make test`:
+  - end-to-end: 155 cases, including 19 new affinity cases
+  - fault injection: 69
+  - copy-verification protocol: 66
+  - copy evidence: 2; stale-buffer mutation: 4
+  - peer failure: 32 scenarios + 18 positive controls
+  - output integrity: 15
+  - runner validation: 19
+- `make selftest`: 12.
+- `make sanitize`: 66 + 155 + 57 + 50 + 15, with no sanitizer reports.
+- Five more peer-failure repeats.
+- Build separation: `ipcbench` has 0 fault strings; `ipcbench-asan` has
+  `__asan_init`.
+
+The affinity code is included in the sanitizer run. `make strict` and
+`make test` were also re-run on translated amd64 (`cs537:latest`); the
+result is in `logs/m5/amd64-test.log`.
+
+**Affinity cases** (`tests/test.py` §10):
+- On each transport: same CPU, different CPUs, and client-only pinning. The
+  test checks the reported `client_affinity`, `supervisor_affinity` and
+  `service_affinity`.
+- Unpinned runs report the allowed set.
+- 7 invalid requests exit 2:
+  - a CPU outside the allowed set, for the client or the service
+  - `-1`, `x`, an empty value, or an overflowing value
+  - a repeated option
+
+**Runner validation** (`tests/runner_test.py`, 19 cases, synthetic
+`tests/fake_ipcbench.py`, temporary directories only):
+- A successful campaign with reproducible order, matched seeds and
+  summaries. No hostname appears in the manifest.
+- An existing campaign directory is never reused.
+- Rejection, with explicit errors, of:
+  - a wrong schema
+  - a missing row
+  - a duplicate observation
+  - a wrong transport
+  - child exit 1
+  - truncated output
+  - a left-behind partial file
+  - wrong effective affinity
+- A timeout kills the process group, including a grandchild, and fails the
+  run.
+- Resuming executes only the missing runs.
+- An interrupted attempt is archived and re-run.
+- A failed run is kept, and retried only with `--retry-failed`.
+- A tampered CSV and tampered `meta.json` are rejected.
+- Invalid affinity is rejected, and an unsupported `diff:auto` placement is
+  skipped and recorded.
+- A changed binary is refused.
+- Nearest-rank percentiles and the throughput formula are checked against
+  known values.
+
+### Campaigns
+
+All campaigns, including the pilot, used one binary
+(`sha256 702fdb0dd533a34e…`), one image (`relaybench-dev:arm64-m3`) and one
+source tree. Every planned run was accepted (status `ok`, re-validated by
+`validate`), and no run failed or timed out. `benchmarks/campaigns.json`
+records each campaign's IDs, hashes and per-run CSV checksums.
+
+| Campaign | Role | Runs planned / accepted | Accepted timed observations | Summed run time |
+|---|---|---|---|---|
+| `pilot-20261128T211202Z-bc3412` | pilot only (200 samples) | 27 / 27 | 45,000 | 20 s |
+| `exp-a-20261128T211255Z-1f770e` | Experiment A | 45 / 45 | 1,890,000 | 133 s |
+| `exp-b-20261128T211511Z-fd6dee` | Experiment B | 75 / 75 | 75,000 | 54 s |
+| `exp-b-boundary-20261128T211606Z-0ee940` | optional slot boundary | 15 / 15 | 45,000 | 2 s |
+| `exp-c-20261128T211609Z-c75c16` | Experiment C | 45 / 45 | 180,000 | 19 s |
+| `exp-tail-20261128T211629Z-daa372` | optional tail (10,000 samples) | 15 / 15 | 300,000 | 4 s |
+
+The environment had 10 allowed vCPUs (0–9), so Experiment C was not skipped:
+- `same:auto` placed both processes on vCPU 1.
+- `diff:auto` placed them on vCPUs 1 and 2.
+
+Every Experiment C run's reported masks matched the request.
+
+### Methodological finding for M6 (observation, not a conclusion)
+
+The unpinned per-run medians are **bimodal**. At 64 B, a run's median
+falls either in a fast regime (about 3–6 µs) or a slow regime (about
+31–35 µs). The pinned Experiment C runs each sit in a single regime:
+- same vCPU: all 15 runs fast
+- different vCPUs: all 15 runs slow
+
+The number of unpinned Experiment A runs (out of 5) that fell in the fast
+regime at 64 B was:
+- pipe/copy: 4
+- pipe/crc: 3
+- pipe/handoff: 2
+- shm/copy: 3
+- shm/crc: 3
+- the other four configurations: 4 each
+
+Cross-run medians of unpinned configurations can therefore reflect where the
+guest scheduler placed the two processes, rather than the transport or
+workload. M6 must account for this, for example by analyzing the regimes
+separately or by using pinned placements, before comparing unpinned
+configurations.
+
+### M5 pre-publication review
+
+**Source identity.** The campaigns were recorded from a dirty working tree:
+Git `d556b20` plus the uncommitted M5 changes (`RB_GIT_DIRTY` in each
+manifest). They were not collected from a clean commit. The mapping to the
+published M5 commit is established by hashes:
+- Every file the runner hashes (`src/*`, `include/*`, `Makefile`) is
+  byte-identical in the M5 commit to the `source_sha256` recorded in all six
+  manifests.
+- `tools/run_benchmarks.py` matches `runner_sha256`.
+- Every configuration file matches its `config_sha256`.
+- Rebuilding from the committed tree in the same image reproduces the
+  measured binary exactly: `702fdb0dd533a34e7321c573a1f7852fd363c5140c1f7a446a25634ca8218495`.
+
+The runner hashes only the build inputs. Documentation, tests and
+configuration files outside a campaign do not affect a campaign's identity.
+`run` refuses to resume when the binary or the hashed sources differ.
+
+**Re-validation.** `validate` was run for all six campaigns, with every
+planned run accepted: 195 final runs and 2,490,000 timed observations,
+plus the pilot (27 runs, 45,000 observations), which is excluded from all
+totals and analysis.
+
+**Gap found.** `validate` does not compare each run's recorded
+`binary_sha256` with the manifest. A run can only be produced by the
+manifest's binary, because `run` refuses otherwise, but a hand-edited
+`meta.json` would go unnoticed. Closing it in the runner would change the
+runner hash recorded in the manifests. The check is therefore enforced in
+the M6 analysis tool, which rejects any run whose binary differs from its
+campaign's.
+
+**Privacy.** No host paths, hostnames, emails or credentials appear in the
+manifests, plans, configurations or `benchmarks/campaigns.json`. Argument
+vectors use repository-relative paths.

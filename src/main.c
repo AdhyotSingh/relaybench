@@ -11,6 +11,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define CPU_LIMIT 65536u     /* far above CPU_SETSIZE; avoids overflow */
+
 static const char usage_text[] =
     "usage: ipcbench [OPTIONS] TRANSPORT WORKLOAD SAMPLES WARMUPS OUTPUT.csv\n"
     "\n"
@@ -27,6 +29,8 @@ static const char usage_text[] =
     "                    the sweep doubles from --min-size and ends with --max-size\n"
     "  --sizes LIST      explicit comma-separated sizes instead of a sweep\n"
     "  --seed N          payload seed, 0..2^64-1 (default 20261128)\n"
+    "  --client-cpu N    pin the client (and its supervisor thread) to allowed CPU N\n"
+    "  --service-cpu N   pin the service to allowed CPU N (default: unpinned)\n"
     "  -h, --help        show this help\n";
 
 static _Noreturn void usage_error(const char *fmt, const char *arg) {
@@ -103,18 +107,22 @@ static void parse_list(const char *s, bench_config *c) {
 }
 
 int main(int argc, char **argv) {
-    enum { OPT_SLOT = 256, OPT_MIN, OPT_MAX, OPT_SIZES, OPT_SEED };
+    enum { OPT_SLOT = 256, OPT_MIN, OPT_MAX, OPT_SIZES, OPT_SEED, OPT_CCPU, OPT_SCPU };
     static const struct option options[] = {
         {"slot-size", required_argument, NULL, OPT_SLOT},
         {"min-size", required_argument, NULL, OPT_MIN},
         {"max-size", required_argument, NULL, OPT_MAX},
         {"sizes", required_argument, NULL, OPT_SIZES},
         {"seed", required_argument, NULL, OPT_SEED},
+        {"client-cpu", required_argument, NULL, OPT_CCPU},
+        {"service-cpu", required_argument, NULL, OPT_SCPU},
         {"help", no_argument, NULL, 'h'},
         {NULL, 0, NULL, 0},
     };
     static bench_config c;
-    int seen[OPT_SEED + 1] = {0};
+    int seen[OPT_SCPU + 1] = {0};
+    int cpu[2] = {-1, -1};
+    proc_affinity_init();
     uint64_t min_size = 1, max_size = 1u << 20;
     const char *sizes_arg = NULL;
     c.slot = RB_DEFAULT_SLOT;
@@ -141,6 +149,15 @@ int main(int argc, char **argv) {
         case OPT_SIZES:
             sizes_arg = optarg;
             break;
+        case OPT_CCPU:
+        case OPT_SCPU: {
+            uint64_t v;
+            const char *end;
+            if (parse_u64(optarg, &end, &v) || *end || v >= CPU_LIMIT || !proc_cpu_allowed((long)v))
+                usage_error("CPU '%s' is not in this process's allowed CPU set", optarg);
+            cpu[opt == OPT_SCPU] = (int)v;
+            break;
+        }
         case OPT_SEED: {
             const char *end;
             if (parse_u64(optarg, &end, &c.seed) || *end)
@@ -172,6 +189,7 @@ int main(int argc, char **argv) {
         if (c.sizes[c.nsizes - 1] != max_size) c.sizes[c.nsizes++] = (uint32_t)max_size;
     }
 
+    proc_set_affinity(cpu[0], cpu[1]);
     proc_init();
     fault_init();
     if (crc32_selftest()) fail("CRC selftest failed");

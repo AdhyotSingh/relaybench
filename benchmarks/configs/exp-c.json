@@ -1,0 +1,16 @@
+{
+  "name": "exp-c",
+  "description": "Experiment C: CPU placement within the Linux guest. 3 transports, copy workload, unpinned / same vCPU / different vCPUs, sizes 64 B, 4 KiB, 64 KiB, 1 MiB, 5 repetitions. vCPU placement does not map to known physical cores.",
+  "binary": "./ipcbench",
+  "repetitions": 5,
+  "order_seed": 20261204,
+  "payload_seed_base": 4000,
+  "timeout_s": 900,
+  "samples": 1000,
+  "warmups": 100,
+  "configurations": [
+    {"transports": ["pipe", "socket", "shm"], "workloads": ["copy"],
+     "sizes": [64, 4096, 65536, 1048576], "slot_bytes": 262144,
+     "affinity": ["unpinned", "same:auto", "diff:auto"]}
+  ]
+}

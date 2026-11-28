@@ -199,6 +199,39 @@ with tempfile.TemporaryDirectory() as tmp:
         run([t, 'copy', '1', '0', '/dev/full'], False, rc=1)
         case('output failure (missing directory, /dev/full)')
 
+    # 10. CPU affinity: effective masks are read back and reported.
+    allowed = sorted(os.sched_getaffinity(0))
+
+    def mask(stderr, key):
+        line = [l for l in stderr.splitlines() if l.startswith(key + '=')]
+        assert len(line) == 1, (key, stderr)
+        return line[0].split('=', 1)[1]
+
+    a = allowed[-1]
+    b = allowed[0] if len(allowed) > 1 else allowed[-1]
+    for t in TRANSPORTS:
+        for cc, sc in ((a, a), (a, b), (a, None)):
+            opts = ['--client-cpu', cc] + (['--service-cpu', sc] if sc is not None else [])
+            p = bench(tmp, t, 'copy', 2, 1, opts + ['--sizes', '64,65536'], [64, 65536])
+            assert mask(p.stderr, 'client_affinity') == str(cc)
+            assert mask(p.stderr, 'supervisor_affinity') == str(cc)
+            if sc is not None:
+                assert mask(p.stderr, 'service_affinity') == str(sc)
+            else:
+                assert mask(p.stderr, 'service_affinity') == mask(p.stderr, 'allowed_cpus')
+            case('CPU affinity applied and verified (same / different / client only)')
+        p = bench(tmp, t, 'crc', 1, 0, ['--sizes', '64'], [64])
+        assert mask(p.stderr, 'client_affinity') == mask(p.stderr, 'allowed_cpus')
+        case('unpinned run reports the allowed CPU set')
+    not_allowed = next(c for c in range(4096) if c not in allowed)
+    for args in (['--client-cpu', not_allowed], ['--service-cpu', not_allowed],
+                 ['--client-cpu', '-1'], ['--client-cpu', 'x'], ['--service-cpu', ''],
+                 ['--client-cpu', '99999999999999999999'],
+                 ['--client-cpu', a, '--client-cpu', a]):
+        p = run([*args, 'pipe', 'crc', '1', '0', out], False, rc=2)
+        assert not os.path.exists(out)
+        case('invalid affinity request rejected (exit 2)')
+
 total = sum(counts.values())
 print(f'test.py binary={BINARY} seed={SEED}')
 for category, n in counts.items():

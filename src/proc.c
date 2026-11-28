@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <inttypes.h>
 #include <pthread.h>
+#include <sched.h>
 #include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -180,6 +181,78 @@ void proc_protect_service(pid_t expected_parent) {
     }
 }
 
+static cpu_set_t aff_allowed;
+static int aff_ready, aff_client = -1, aff_service = -1;
+
+void proc_affinity_init(void) {
+    CPU_ZERO(&aff_allowed);
+    if (sched_getaffinity(0, sizeof aff_allowed, &aff_allowed)) die("sched_getaffinity");
+    aff_ready = 1;
+}
+
+int proc_cpu_allowed(long cpu) {
+    return aff_ready && cpu >= 0 && cpu < CPU_SETSIZE && CPU_ISSET((int)cpu, &aff_allowed);
+}
+
+void proc_set_affinity(int client_cpu, int service_cpu) {
+    aff_client = client_cpu;
+    aff_service = service_cpu;
+}
+
+static void pin(int cpu, const char *who) {
+    cpu_set_t set;
+    CPU_ZERO(&set);
+    CPU_SET(cpu, &set);
+    if (sched_setaffinity(0, sizeof set, &set)) {
+        perror(who);
+        _exit(EXIT_FAILURE);
+    }
+}
+
+void proc_apply_client_affinity(void) {
+    if (aff_client >= 0) pin(aff_client, "client sched_setaffinity");
+}
+
+void proc_apply_service_affinity(void) {
+    if (aff_service >= 0) pin(aff_service, "service sched_setaffinity");
+    else if (aff_client >= 0 && sched_setaffinity(0, sizeof aff_allowed, &aff_allowed)) {
+        perror("service sched_setaffinity");
+        _exit(EXIT_FAILURE);
+    }
+}
+
+/* "0-3,6" style list. */
+static void format_set(const cpu_set_t *set, char *buf, size_t n) {
+    size_t used = 0;
+    buf[0] = '\0';
+    for (int c = 0; c < CPU_SETSIZE; c++) {
+        if (!CPU_ISSET(c, set)) continue;
+        int e = c;
+        while (e + 1 < CPU_SETSIZE && CPU_ISSET(e + 1, set)) e++;
+        int k = e > c ? snprintf(buf + used, n - used, "%s%d-%d", used ? "," : "", c, e)
+                      : snprintf(buf + used, n - used, "%s%d", used ? "," : "", c);
+        if (k < 0 || (size_t)k >= n - used) break;
+        used += (size_t)k;
+        c = e;
+    }
+}
+
+static void report_set(const char *key, const cpu_set_t *set) {
+    char list[1024];
+    format_set(set, list, sizeof list);
+    dprintf(2, "%s=%s\n", key, list);
+}
+
+void proc_report_affinity(const char *who) {
+    cpu_set_t set;
+    CPU_ZERO(&set);
+    if (sched_getaffinity(0, sizeof set, &set)) die("sched_getaffinity");
+    char key[64];
+    snprintf(key, sizeof key, "%s_affinity", who);
+    report_set(key, &set);
+    if (!strcmp(who, "client") && aff_ready) report_set("allowed_cpus", &aff_allowed);
+}
+
 void proc_supervise(pid_t child) {
     /* One service at a time; the previous one (if any) is reaped and its
      * supervisor joined. */
@@ -196,6 +269,10 @@ void proc_supervise(pid_t child) {
         die("pthread_create supervisor");
     }
     sv.started = 1;
+    cpu_set_t set;
+    CPU_ZERO(&set);
+    if (!pthread_getaffinity_np(sv.thread, sizeof set, &set))
+        report_set("supervisor_affinity", &set);
 }
 
 void proc_expect_exit(void) {

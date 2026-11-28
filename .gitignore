@@ -38,3 +38,6 @@ venv/
 .env.*
 *.pem
 *.key
+
+# Experiment campaigns (raw data stays local)
+/benchmarks/results/

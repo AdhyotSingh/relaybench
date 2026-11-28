@@ -2,7 +2,7 @@
 
 **Linux IPC Performance Laboratory**
 
-> Provisional README (milestones M2–M4). It describes what is implemented
+> Provisional README (milestones M2–M5). It describes what is implemented
 > today. Planned features are listed separately and are not yet available.
 > No performance results are published yet.
 
@@ -211,6 +211,8 @@ options (SIZE = bytes, optionally suffixed K, KiB, M or MiB; binary units):
                     the sweep doubles from --min-size and ends with --max-size
   --sizes LIST      explicit comma-separated sizes instead of a sweep
   --seed N          payload seed, 0..2^64-1 (default 20261128)
+  --client-cpu N    pin the client (and its supervisor thread) to allowed CPU N
+  --service-cpu N   pin the service to allowed CPU N (default: unpinned)
   -h, --help        show this help
 ```
 
@@ -250,6 +252,31 @@ stderr reports transport facts (`request_pipe_bytes=…`,
 `socket_*_so_sndbuf/so_rcvbuf=…`, or `shm_slot_bytes=… shm_mapping_bytes=…`)
 and a final summary line with the seed.
 
+## Experiments (M5)
+
+`tools/run_benchmarks.py` (Python standard library only) runs reproducible
+campaigns of repeated, independent `ipcbench` executions. Each campaign
+gets:
+- a new campaign directory
+- a recorded randomized execution order and matched payload seeds
+- environment and hash metadata
+- per-run timeouts with process-group cleanup
+- strict CSV validation
+- safe resumption and failure records
+- per-run and cross-run summaries
+
+`tools/campaign_docker.sh` runs the runner inside the Docker image and keeps
+the results in `benchmarks/results/`, which Git ignores. Configurations are
+in `benchmarks/configs/`. See [docs/methodology.md](docs/methodology.md).
+
+```sh
+tools/campaign_docker.sh start benchmarks/configs/exp-a.json
+tools/campaign_docker.sh run benchmarks/results/<campaign-id> [--retry-failed]
+tools/campaign_docker.sh summarize benchmarks/results/<campaign-id>
+```
+
+No performance results or conclusions are published yet; that is M6.
+
 ## Source layout
 
 ```
@@ -265,6 +292,8 @@ src/fault.c          test-only fault sites (empty unless -DRELAYBENCH_FAULTS)
 src/crc32.c, include/crc32.h   course-provided CRC-32, unchanged
 include/*.h          module interfaces
 tests/               see Testing
+tools/run_benchmarks.py, tools/campaign_docker.sh   experiment runner (M5)
+benchmarks/configs/  experiment definitions; results/ is local and ignored
 ```
 
 ## Docker
@@ -290,6 +319,7 @@ bare-metal Linux.
 | `make crc-test` | `crc32.c` against Python's `zlib.crc32` (fixed seed) |
 | `make strict` | Benchmark and fault-hook builds with `-Werror` |
 | `make selftest` | Negative controls for the test harness itself |
+| (in `make test`) `tests/runner_test.py` | Experiment-runner validation against a synthetic benchmark (`tests/fake_ipcbench.py`) |
 | `make sanitize` | Protocol, end-to-end, fault-hook and peer-failure suites under ASan + UBSan |
 | `make check` | All of the above |
 
@@ -334,8 +364,11 @@ counts and results.
   `shm` and stream `handoff` latencies as equivalent work.
 - **No overlap:** one slot, one outstanding request, no batching or
   pipelining.
-- **No experiment tooling yet:** no CPU affinity, repeated-run harness,
-  environment capture, statistics or plotting.
+- **Experiment tooling is preliminary:** per-run and cross-run summaries
+  only. There is no plotting or statistical inference yet (M6).
+- **Virtualized environment:** measurements come from a Linux guest under
+  Docker Desktop. vCPU affinity does not correspond to known physical
+  cores.
 - **No published results:** timings from the test suite are correctness
   exercises only.
 - Stress tests exercise many interleavings, but they do not prove the
@@ -343,8 +376,6 @@ counts and results.
 
 ## Planned work (not implemented)
 
-- Controlled repeated experiments with environment metadata and CPU affinity
-  (M5).
 - Statistical analysis and reporting (M6).
 
 ## Provenance

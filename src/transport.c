@@ -44,6 +44,7 @@ void transport_start(transport *t, transport_kind kind, size_t slot,
     int race[2] = {-1, -1};
     if (fault_armed("cli-race", 1) && pipe(race) < 0) die("pipe");
 #endif
+    proc_apply_client_affinity();      /* before fork; the service resets */
     t->child = fork();
     if (t->child < 0) die("fork");
     if (!t->child) {
@@ -58,6 +59,8 @@ void transport_start(transport *t, transport_kind kind, size_t slot,
         }
 #endif
         proc_protect_service(parent);
+        proc_apply_service_affinity();
+        proc_report_affinity("service");
         fault_point("svc-start", 1);
         workload w;
         if (kind != TR_SHM) fd_after_fork(t, 1);
@@ -74,6 +77,7 @@ void transport_start(transport *t, transport_kind kind, size_t slot,
     if (race[0] >= 0) { close(race[0]); fault_kill_self("cli-race", 1); }
 #endif
     fault_point("cli-start", 1);
+    proc_report_affinity("client");
     proc_supervise(t->child);
     if (kind != TR_SHM) fd_after_fork(t, 0);
 }

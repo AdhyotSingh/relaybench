@@ -1,0 +1,20 @@
+{
+  "name": "pilot",
+  "description": "Pilot: one repetition of every Experiment A/B/C configuration at reduced samples, to measure execution cost. Not part of any final dataset.",
+  "binary": "./ipcbench",
+  "repetitions": 1,
+  "order_seed": 1,
+  "payload_seed_base": 1,
+  "timeout_s": 900,
+  "samples": 200,
+  "warmups": 20,
+  "configurations": [
+    {"transports": ["pipe", "socket", "shm"], "workloads": ["handoff", "copy", "crc"],
+     "sizes": "pow2:1:1048576", "slot_bytes": 262144, "affinity": ["unpinned"]},
+    {"transports": ["shm"], "workloads": ["handoff", "copy", "crc"], "sizes": [1048576],
+     "slot_bytes": [4096, 16384, 65536, 1048576], "affinity": ["unpinned"]},
+    {"transports": ["pipe", "socket", "shm"], "workloads": ["copy"],
+     "sizes": [64, 4096, 65536, 1048576], "slot_bytes": 262144,
+     "affinity": ["same:auto", "diff:auto"]}
+  ]
+}

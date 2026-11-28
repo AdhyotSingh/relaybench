@@ -68,6 +68,17 @@ No benchmark behavior was changed in M1.
 - the deterministic peer-failure suite (`tests/peer_failure.py`) and the output-integrity tests (`tests/output_test.py`)
 - an extended test harness (grace period and orphan reaping)
 
+**M5 changes (local, pending review):**
+- CPU affinity options (`--client-cpu`, `--service-cpu`) with read-back
+  verification
+- the experiment runner (`tools/run_benchmarks.py`,
+  `tools/campaign_docker.sh`) and its tests (`tests/runner_test.py`,
+  `tests/fake_ipcbench.py`)
+- experiment configurations (`benchmarks/configs/`)
+- `docs/methodology.md`
+
+Measurements stay local and are not published in M5.
+
 New files are written for RelayBench. `proc.c`, `transport.c`,
 `transport_shm.c`, `transport_fd.c`, `workload.c`, `benchmark.c` and
 `main.c` were modified.
@@ -121,6 +132,9 @@ course-provided CRC-32 files.
   - In M4, wrote the failure-handling changes, the fault sites, the
     peer-failure tests and the documentation updates, and ran the M4
     validation.
+  - In M5, wrote the affinity support, the experiment runner and its tests,
+    the configurations and the methodology document, and ran the pilot and
+    the experiment campaigns.
 - **ChatGPT (OpenAI):** technical advisor and milestone reviewer. It wrote
   the milestone requirements and reviewed the audit results.
 

@@ -1,0 +1,15 @@
+{
+  "name": "exp-a",
+  "description": "Experiment A: transport x workload comparison. 3 transports x 3 workloads, shm slot 256 KiB, 21 power-of-two sizes 1 B..1 MiB, unpinned, 5 repetitions.",
+  "binary": "./ipcbench",
+  "repetitions": 5,
+  "order_seed": 20261201,
+  "payload_seed_base": 1000,
+  "timeout_s": 900,
+  "samples": 2000,
+  "warmups": 100,
+  "configurations": [
+    {"transports": ["pipe", "socket", "shm"], "workloads": ["handoff", "copy", "crc"],
+     "sizes": "pow2:1:1048576", "slot_bytes": 262144, "affinity": ["unpinned"]}
+  ]
+}

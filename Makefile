@@ -44,6 +44,7 @@ test: ipcbench ipcbench-fault protocol-test crc-test
 	$(PYTHON) tests/stale_mutation.py
 	$(PYTHON) tests/peer_failure.py
 	$(PYTHON) tests/output_test.py
+	$(PYTHON) tests/runner_test.py
 
 crc-test:
 	$(PYTHON) tests/crc_reference.py
@@ -72,8 +73,12 @@ sanitize: ipcbench-asan ipcbench-fault-asan protocol-test-asan
 
 check: strict test selftest sanitize
 
+# Recorded by tools/run_benchmarks.py in campaign manifests.
+print-build-flags:
+	@echo "$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o ipcbench $(SRC) $(LDLIBS)"
+
 clean:
 	rm -f ipcbench ipcbench-asan ipcbench-strict ipcbench-fault ipcbench-fault-asan \
 	      protocol-test protocol-test-asan
 
-.PHONY: all strict test crc-test selftest sanitize check clean
+.PHONY: print-build-flags all strict test crc-test selftest sanitize check clean

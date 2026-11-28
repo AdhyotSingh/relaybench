@@ -49,6 +49,22 @@ void proc_kill_service(void);
  * exit hook always see a complete path; the string is copied. */
 void proc_set_discard_path(const char *path);
 
+/* Optional CPU affinity (Linux sched_setaffinity). cpu = -1 means unpinned.
+ * proc_affinity_init() records the CPUs this process may use; requested CPUs
+ * must be in that set. All calls happen before any timed exchange:
+ *   client:  pinned (main thread) before fork(); the supervisor thread is
+ *            created after fork() and inherits the client's mask
+ *   service: after fork(), pinned to its CPU, or reset to the full allowed
+ *            set if only the client was pinned
+ * Effective masks are read back and printed to stderr as
+ * allowed_cpus=, client_affinity=, supervisor_affinity=, service_affinity=. */
+void proc_affinity_init(void);
+int proc_cpu_allowed(long cpu);
+void proc_set_affinity(int client_cpu, int service_cpu);
+void proc_apply_client_affinity(void);
+void proc_apply_service_affinity(void);
+void proc_report_affinity(const char *who);
+
 #define RB_SHUTDOWN_TIMEOUT_MS 5000u
 #define RB_ABORT_TIMEOUT_MS 5000u
 
