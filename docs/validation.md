@@ -1,17 +1,21 @@
 # Validation record
 
-Milestones M2–M4. M2–M3 (modular transports, receiver workloads, Unix
-sockets) are published. M4 (fail-stop peer-failure handling) is recorded in
-sections 13–14.
-Validation was executed on 2026-11-28 against the M2–M3 working tree, and
-re-run after the pre-publication review fixes (section 12). This supersedes
-the M1 record; section 10 summarizes what M1 established.
+This is a chronological record for the v1.0.0 release. Each section
+describes the code at the time it was run, and later sections supersede
+earlier ones. Section 17 is the final validation. M1–M7 are the project's
+development stages:
+- Sections 1–12 cover M2–M3, run on 2026-11-28 and re-run after the review
+  fixes in section 12. Section 10 summarizes M1.
+- Sections 13–14 cover M4 (failure handling).
+- Section 15 covers M5 (experiment runner).
+- Section 16 covers M6 (analysis).
+- Section 17 covers M7 (release).
 
 Each section below is marked with one of these labels:
-- **[NEW]**: executed during M2–M3. The results are below.
+- **[NEW]**: executed during the stage that the section covers.
 - **[M1]**: executed in M1 against the coursework code and not repeated.
 - **[SRC]**: a finding from source inspection.
-- **[DEFERRED]**: planned for a later milestone.
+- **[DEFERRED]**: not done at that stage. Section 11 gives the outcome.
 
 Timings produced by these runs are correctness exercises only. **They are not
 performance results.** No benchmark campaign has been run in RelayBench.
@@ -137,8 +141,8 @@ The 51 rejected configurations cover:
 | 18 | Abrupt service `_exit(3)` at messages 1, 4 and 30, on `pipe` and `socket` × 3 workloads: client exits 1 with `Broken pipe` / `Connection reset`, and no process is left behind |
 | **69** | **Total** (57 in the sanitizer run, which skips the 12 shim cases) |
 
-Abrupt service exit is **not** tested on `shm`. It would hang: that is the
-known peer-death limitation deferred to M4.
+At this stage, abrupt service exit was **not** tested on `shm`, because it
+would have hung. M4 fixed this, and section 13 tests it.
 
 **Mutation checks** (ad hoc, arm64; source edited in a scratch copy, never in
 the repository). Each mutant was rebuilt, and `tests/test.py` was run
@@ -208,7 +212,7 @@ fails.
 |---|---|---|
 | `pipe` | Service sees EOF and exits | 0 |
 | `socket` | Service sees EOF and exits | 0 |
-| `shm` | Service stays blocked in `pthread_cond_wait` | **1 (orphaned)**: the known limitation, deferred to M4 |
+| `shm` | Service stays blocked in `pthread_cond_wait` | **1 (orphaned)**: fixed in M4 (section 13) |
 
 ## 10. M1 record (summary) [M1]
 
@@ -227,6 +231,11 @@ M2–M3 code, which was re-validated above. The M1 record is available in Git
 history (commit `7517fec`).
 
 ## 11. Deferred [DEFERRED]
+
+These items were open after M3. All were completed later: peer death in M4
+(section 13), the experiments and analysis in M5–M6 (sections 15–16), and
+the amd64 image build and CI in M7 (section 17). Shutdown is the only
+operation with a deadline; ordinary exchanges have none.
 
 - Peer-death detection and recovery for shared memory: robust mutexes,
   parent-death signaling and deadlines (M4).
@@ -270,7 +279,7 @@ verified message #8 (199 B):
 - With poisoning removed, both pass, because the stale but correct bytes
   mask the defect. This demonstrates that the poisoning is what catches them.
 
-**Docker rebuild (network authorized):**
+**Docker rebuild:**
 - Command: `docker build --no-cache --platform linux/arm64 -t
   relaybench-dev:arm64-m3 .`, exit 0.
 - Base: `debian@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e`.
@@ -616,7 +625,7 @@ The environment had 10 allowed vCPUs (0–9), so Experiment C was not skipped:
 
 Every Experiment C run's reported masks matched the request.
 
-### Methodological finding for M6 (observation, not a conclusion)
+### Methodological finding (observation, not a conclusion)
 
 The unpinned per-run medians are **bimodal**. At 64 B, a run's median
 falls either in a fast regime (about 3–6 µs) or a slow regime (about
@@ -635,9 +644,8 @@ regime at 64 B was:
 
 Cross-run medians of unpinned configurations can therefore reflect where the
 guest scheduler placed the two processes, rather than the transport or
-workload. M6 must account for this, for example by analyzing the regimes
-separately or by using pinned placements, before comparing unpinned
-configurations.
+workload. M6 addressed this by basing the transport comparisons on pinned
+placements (section 16 and [results.md](results.md)).
 
 ### M5 pre-publication review
 
@@ -668,7 +676,8 @@ manifest's binary, because `run` refuses otherwise, but a hand-edited
 `meta.json` would go unnoticed. Closing it in the runner would change the
 runner hash recorded in the manifests. The check is therefore enforced in
 the M6 analysis tool, which rejects any run whose binary differs from its
-campaign's.
+campaign's. (M7 later added the check to the runner as well; see
+section 17.)
 
 **Privacy.** No host paths, hostnames, emails or credentials appear in the
 manifests, plans, configurations or `benchmarks/campaigns.json`. Argument

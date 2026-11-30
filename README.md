@@ -36,7 +36,8 @@ placement, and reports unpinned data only as observed latency regimes.
   - a bounded shutdown
   - all-or-nothing CSV publication
 
-  These are validated by 32 deterministic peer-failure scenarios.
+  These are exercised by a deterministic 32-scenario peer-failure suite: 28
+  handled failures, 2 layer-isolation cases and 2 negative controls.
 - **Controlled CPU placement** (`--client-cpu`, `--service-cpu`): the
   effective client, supervisor and service masks are read back and
   verified.
@@ -220,6 +221,6 @@ not establish formal concurrency correctness.
 
 RelayBench began as a University of Wisconsin–Madison CS 537 (Operating
 Systems) project and continues as a standalone portfolio project. It
-includes course-provided CRC-32 code (unchanged). AI-assisted development
-tools were used as part of the development process. See
-[PROVENANCE.md](PROVENANCE.md). There is no open-source license.
+includes course-provided CRC-32 code (unchanged). See
+[PROVENANCE.md](PROVENANCE.md) for origins, attribution and development
+tools. There is no open-source license.

@@ -77,20 +77,23 @@ message in receiver-private memory (T3).
 | different vCPUs, 64 B | 34.0 µs | 31.2 µs | 34.5 µs |
 | different vCPUs, 1 MiB | 809 µs · 1,258 MB/s | 257 µs · 4,162 MB/s | 222 µs · 4,649 MB/s |
 
-**Orderings that held in all 5 repetitions** (T4, by per-run p50):
+**Transport orderings across the 5 repetitions** (by per-run p50). T4 lists
+every other power of two; the rest are in `results/data/run_stats.csv`:
 - **Same vCPU:**
   - pipe < shm < socket at 1 B, 64 B, 256 B, 4 KiB and 16 KiB. At 4 B,
     16 B and 1 KiB, pipe was fastest in all runs, but shm and socket
     swapped places between runs.
-  - shm < socket < pipe from 64 KiB to 1 MiB.
+  - shm < socket < pipe in all 5 repetitions at every measured size from
+    32 KiB to 1 MiB.
 - **Different vCPUs:**
-  - socket first at every size up to 4 KiB, though the pipe/shm order was
-    not stable at 1 B and 64 B.
+  - socket was first in all 5 repetitions at every measured size up to
+    4 KiB except 32 B, where pipe was first in one run. The pipe/shm order
+    was not always stable (for example at 1 B and 64 B).
   - shm < socket < pipe at 256 KiB and 1 MiB.
   - At 16 KiB and 64 KiB, shm and socket traded places between runs.
 
 **Between the measured points.** The order reverses between 16 KiB and
-64 KiB on the same vCPU. Only powers of two were measured, so the exact
+32 KiB on the same vCPU. Only powers of two were measured, so the exact
 crossover size is not established.
 
 **Throughput.** Effective synchronous payload throughput (not maximum IPC

@@ -149,7 +149,7 @@ Runner placements:
 A placement that the allowed set cannot satisfy is skipped and recorded in
 the manifest. Explicit CPUs outside the set are configuration errors.
 
-## Summaries (preliminary, M5)
+## Runner summaries
 
 `summarize` writes two files:
 - **`summary.csv`:** one row per accepted run and size. It contains n, mean,

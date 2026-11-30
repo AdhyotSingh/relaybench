@@ -21,7 +21,7 @@ the course repository's Git history.
 | `Makefile` | Coursework implementation | Modified in M1 and M2–M3 |
 | `tests/shortio.c` | Coursework implementation | Unchanged |
 | `tests/test.py`, `tests/faults.py` (formerly `tests/shortio.py`) | Coursework implementation | Modified in M1, largely rewritten in M2–M3 |
-| `tests/protocol_test.c`, `tests/copy_evidence.py`, `tests/stale_mutation.py` | Written for RelayBench | New in M3 pre-publication review |
+| `tests/protocol_test.c`, `tests/copy_evidence.py`, `tests/stale_mutation.py` | Written for RelayBench | New in M3 |
 | `tests/bounded.py`, `tests/crc_reference.py`, `tests/selftest.py`, `Dockerfile`, `.dockerignore`, `.gitignore`, `README.md`, `docs/validation.md`, this file | Written for RelayBench | New in M1 (`selftest.py` in M3); `crc_reference.py` path updated in M2 |
 
 **M1 changes to coursework files:**
@@ -77,7 +77,8 @@ No benchmark behavior was changed in M1.
 - experiment configurations (`benchmarks/configs/`)
 - `docs/methodology.md`
 
-Measurements stay local and are not published in M5.
+The raw measurements are not in Git. They were later published as an asset
+of the v1.0.0 release.
 
 **M6 changes (published in commit `a5f893b`):**
 - the analysis tool (`tools/analyze.py`) and its tests
@@ -138,8 +139,8 @@ they remain only in the original coursework repository.
 - Coursework-specific documentation: the course README, the requirements
   audit, and code-review preparation notes.
 - The coursework report generator and generated report. These contain
-  course-specific text, and the generator will be rebuilt in a later
-  milestone.
+  course-specific text. RelayBench uses its own analysis tool
+  (`tools/analyze.py`) instead.
 - Historical benchmark data and validation logs. They were measured under
   x86-64 binary translation, and they are not republished.
 - Compiled binaries.
