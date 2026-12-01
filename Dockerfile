@@ -4,7 +4,7 @@
 # (resolved 2026-11-26). Docker selects the platform-specific image, so the
 # same file builds natively on Apple Silicon (linux/arm64) and on x86-64.
 # apt package versions are not pinned; docs/validation.md records the
-# versions that were actually installed when this milestone was validated.
+# versions that were actually installed during validation.
 FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 
 # gcc provides cc, libasan/libubsan and binutils (readelf); libc6-dev provides

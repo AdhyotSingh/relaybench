@@ -139,8 +139,8 @@ wait until replied; read reply; unlock         reply=...; replied=1; signal
 
 | Failure | Detection | Lock-independent |
 |---|---|---|
-| Service dies | Supervisor thread: `waitid(WNOWAIT)` sees an unannounced exit, deletes the partial output, writes one diagnostic and calls `_exit(1)` | yes |
-| Client dies | `PR_SET_PDEATHSIG(SIGKILL)` in the service, plus the `getppid()` race check | yes |
+| Service dies, client survives | Supervisor thread: `waitid(WNOWAIT)` sees an unannounced exit, deletes any registered partial output, writes one diagnostic and calls `_exit(1)`. Another mechanism below may end the client first. | yes |
+| Client is killed by SIGKILL | `PR_SET_PDEATHSIG(SIGKILL)` in the service, plus the `getppid()` race check. The client cannot print a diagnostic, return status 1 or clean up its partial output. | yes |
 | Peer dies holding the shm mutex | Robust mutex: `EOWNERDEAD`/`ENOTRECOVERABLE` from a lock or `cond_wait` is fatal. `pthread_mutex_consistent` is never called. | no (defense in depth) |
 | Stream peer gone | EOF / `EPIPE` / `ECONNRESET` | yes |
 
@@ -151,17 +151,22 @@ wait until replied; read reply; unlock         reply=...; replied=1; signal
 - **Why the mutex is not the bound:** condition variables are not robust.
   The supervisor and PDEATHSIG provide the bound on detection.
 - **Live but stalled peer:** one that stalls *during an exchange* is not
-  detected. Only shutdown has a deadline.
-- **Tests:** 32 deterministic fault scenarios, plus layer-isolation and
-  negative controls (`tests/peer_failure.py`).
+  detected by `ipcbench`. Only shutdown has a deadline. When runs are
+  started by the experiment runner, its per-run timeout covers this case.
+- **Tests** (`tests/peer_failure.py`): 32 deterministic scenarios, made up
+  of 28 handled peer failures, 2 protection-layer isolation cases and 2
+  negative controls. The negative controls disable a protection and check
+  that the harness catches the resulting hang or orphan. 18 separate
+  positive controls inject no fault.
 
 ## Output publication
 
 - **Regular files:** rows are written to `OUTPUT.partial.PID`, created with
   `O_EXCL`. After a clean service exit and a successful `fclose()`, the file
   is renamed to `OUTPUT`.
-- **Failures:** the partial file is removed, and an existing `OUTPUT` is
-  never replaced.
+- **Failures (regular files):** an existing `OUTPUT` is never replaced.
+  The partial file is removed when the client can clean up; see SIGKILL
+  below.
 - **Durability:** the rename is atomic within the file system but not
   crash-durable (no `fsync`).
 - **Other outputs:** devices, FIFOs and symlinks are written in place; for

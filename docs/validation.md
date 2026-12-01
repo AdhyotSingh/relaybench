@@ -2,23 +2,26 @@
 
 This is a chronological record for the v1.0.0 release. Each section
 describes the code at the time it was run, and later sections supersede
-earlier ones. Section 17 is the final validation. M1–M7 are the project's
-development stages:
-- Sections 1–12 cover M2–M3, run on 2026-11-28 and re-run after the review
-  fixes in section 12. Section 10 summarizes M1.
-- Sections 13–14 cover M4 (failure handling).
-- Section 15 covers M5 (experiment runner).
-- Section 16 covers M6 (analysis).
-- Section 17 covers M7 (release).
+earlier ones. Section 17 is the final release validation:
+- Sections 1–12 cover the transport architecture and receiver workloads,
+  run on 2026-11-28 and re-run after the fixes in section 12. Section 10
+  summarizes the earlier standalone-build validation.
+- Sections 13–14 cover process lifecycle and peer-failure handling.
+- Section 15 covers the reproducible experiment infrastructure.
+- Section 16 covers the controlled-placement experiments and analysis.
+- Section 17 covers release validation and cross-architecture CI.
 
 Each section below is marked with one of these labels:
-- **[NEW]**: executed during the stage that the section covers.
-- **[M1]**: executed in M1 against the coursework code and not repeated.
+- **[NEW]**: executed for the code that the section covers.
+- **[COURSEWORK]**: executed against the coursework code during the
+  standalone-build validation and not repeated.
 - **[SRC]**: a finding from source inspection.
-- **[DEFERRED]**: not done at that stage. Section 11 gives the outcome.
+- **[OPEN]**: not done at that point. Section 11 gives the outcome.
 
-Timings produced by these runs are correctness exercises only. **They are not
-performance results.** No benchmark campaign has been run in RelayBench.
+Timings produced by the test suites and smoke checks are correctness
+exercises only. **They are not performance results.** No benchmark campaign
+had been run when sections 1–14 were recorded. Sections 15 and 16 record
+the campaigns.
 
 ## 1. Environment [NEW]
 
@@ -26,15 +29,15 @@ performance results.** No benchmark campaign has been run in RelayBench.
 |---|---|---|
 | Host | Apple Silicon Mac, Docker Desktop 29.8.2 (Linux VM, **not bare-metal Linux**) | same |
 | Kernel | 7.0.14-linuxkit `aarch64` | 7.0.14-linuxkit, run as `linux/amd64` under **x86-64 binary translation** |
-| Image | `relaybench-dev:arm64-m3`, rebuilt from this repository's Dockerfile with `--no-cache` (section 12). Earlier M2–M3 runs used the M1-built image with the same package versions. | Pre-existing local Ubuntu 22.04 course image (`cs537:latest`), not the RelayBench Dockerfile |
+| Image | `relaybench-dev:arm64-m3`, rebuilt from this repository's Dockerfile with `--no-cache` (section 12). Earlier runs for these sections used the image built for the standalone-build validation, with the same package versions. | Pre-existing local Ubuntu 22.04 course image (`cs537:latest`), not the RelayBench Dockerfile |
 | Toolchain | gcc 12.2.0, Python 3.11.2 | gcc 11.4.0, Python 3.10.12, Valgrind 3.18.1 |
 | Executable | `readelf`: `Machine: AArch64` | `Machine: Advanced Micro Devices X86-64` |
 
 Method:
 - The source is mounted read-only, copied to `/tmp` in the container, and
   built from clean. The containers run with `--network none` and `--init`.
-- The Dockerfile was rebuilt from scratch for `linux/arm64` during the
-  pre-publication review (section 12).
+- The Dockerfile was rebuilt from scratch for `linux/arm64` as part of the
+  re-validation in section 12.
 
 ## 2. Build flags
 
@@ -142,7 +145,7 @@ The 51 rejected configurations cover:
 | **69** | **Total** (57 in the sanitizer run, which skips the 12 shim cases) |
 
 At this stage, abrupt service exit was **not** tested on `shm`, because it
-would have hung. M4 fixed this, and section 13 tests it.
+would have hung. The peer-failure handling in section 13 fixes and tests this.
 
 **Mutation checks** (ad hoc, arm64; source edited in a scratch copy, never in
 the repository). Each mutant was rebuilt, and `tests/test.py` was run
@@ -162,8 +165,8 @@ against it:
   and the fault-hook suite (57 cases) on both architectures, with no reports.
   The harness fails a run if stderr contains an ASan, LSan or UBSan marker,
   so the expected-failure cases are checked as well.
-- **The `LD_PRELOAD` shim is not combined with the sanitizer runtime.** M1
-  showed that ASan aborts when it does not come first in the library list.
+- **The `LD_PRELOAD` shim is not combined with the sanitizer runtime.** The
+  standalone-build validation showed that ASan aborts when it does not come first in the library list.
   The shim cases run on the benchmark build only.
 - **No LeakSanitizer in the forked service**, because it exits with
   `_exit()`. Valgrind with `--trace-children=yes` covers it.
@@ -206,17 +209,17 @@ fails.
 - Timed and warmup copy exchanges perform no checksum or comparison.
   Verification happens only through the separate untimed control request.
 
-## 9. Peer death before M4 [NEW, superseded by section 13]
+## 9. Peer death before peer-failure handling [NEW, superseded by section 13]
 
 | Transport | Client SIGKILLed mid-run (arm64, `--init`) | Surviving service after 1 s |
 |---|---|---|
 | `pipe` | Service sees EOF and exits | 0 |
 | `socket` | Service sees EOF and exits | 0 |
-| `shm` | Service stays blocked in `pthread_cond_wait` | **1 (orphaned)**: fixed in M4 (section 13) |
+| `shm` | Service stays blocked in `pthread_cond_wait` | **1 (orphaned)**: fixed later (section 13) |
 
-## 10. M1 record (summary) [M1]
+## 10. Standalone build and validation infrastructure (summary) [COURSEWORK]
 
-M1 validated the unchanged coursework implementation (pipe and shm with `crc`
+This earlier validation covered the unchanged coursework implementation (pipe and shm with `crc`
 and `transfer`) natively on arm64, with amd64 under translation:
 - strict build
 - 2,917 CRC reference cases
@@ -227,23 +230,23 @@ and `transfer`) natively on arm64, with amd64 under translation:
 - harness negative controls, performed manually at the time
 
 Those results applied to the coursework code. They are not evidence for the
-M2–M3 code, which was re-validated above. The M1 record is available in Git
-history (commit `7517fec`).
+refactored transport and workload code, which was re-validated above. The
+original record is available in Git history (commit `7517fec`).
 
-## 11. Deferred [DEFERRED]
+## 11. Open items at this point [OPEN]
 
-These items were open after M3. All were completed later: peer death in M4
-(section 13), the experiments and analysis in M5–M6 (sections 15–16), and
-the amd64 image build and CI in M7 (section 17). Shutdown is the only
-operation with a deadline; ordinary exchanges have none.
+These items were open after the work in sections 1–10. All were completed
+later: peer death (section 13), the experiments and analysis (sections
+15–16), and the amd64 image build and CI (section 17). One limit remains:
+shutdown has a deadline, but ordinary exchanges do not.
 
 - Peer-death detection and recovery for shared memory: robust mutexes,
-  parent-death signaling and deadlines (M4).
+  parent-death signaling and deadlines.
 - A `linux/amd64` build of the RelayBench Dockerfile, and CI.
 - Repeated benchmark runs, CPU affinity, environment capture and statistical
-  analysis (M5/M6).
+  analysis.
 
-## 12. Pre-publication review [NEW]
+## 12. Copy-verification correction and re-validation [NEW]
 
 **Defect found and fixed.** The copy-verification request returned 0
 (success) when there was no unverified message, which happens before the
@@ -293,7 +296,7 @@ verified message #8 (199 B):
   - binutils 2.40-2
   - libasan8 and libubsan1 12.2.0-14+deb12u1
 
-  These are the same versions as in M1.
+  These are the same versions as in the standalone-build validation.
 
 **Re-validation after the fixes:**
 
@@ -305,9 +308,10 @@ verified message #8 (199 B):
 | `make selftest` | 0 | 0 | 11 controls |
 | `make sanitize` | 0 | 0 | protocol test (66) + 136 + 57, with no sanitizer reports |
 
-## 13. M4: fail-stop peer-failure handling [NEW]
+## 13. Process lifecycle and peer-failure handling [NEW]
 
-Executed on 2026-11-28 on the M4 working tree:
+Executed on 2026-11-28 on the working tree for this change, before it was
+committed:
 - Native arm64: `relaybench-dev:arm64-m3`, rebuilt from the Dockerfile.
 - amd64 under translation: `cs537:latest`.
 
@@ -370,7 +374,7 @@ The 18 positive controls are the fault build with nothing armed, on all
 nine combinations, both with and without the layer-isolation knobs. Each
 must succeed and produce its CSV.
 
-Representative run (arm64, from `make test`, final pre-publication gate):
+Representative run (arm64, from `make test`, final validation run for this change):
 
 | category | scenario | transport | workload | fault | observed | injection -> survivor gone | processes |
 |---|---|---|---|---|---|---|---|
@@ -408,7 +412,7 @@ Representative run (arm64, from `make test`, final pre-publication gate):
 | negative-control | negative control: no PDEATHSIG -> orphan | shm | crc | cli-locked:3 | harness: outlived | n/a (no detection by design) | group killed by harness |
 
 **Latency, by category** (injection marker → survivor gone, CLOCK_MONOTONIC).
-These are the final-gate runs: `make test` plus 5 repeats, i.e. 6 runs per
+These are the final validation runs for this change: `make test` plus 5 repeats, i.e. 6 runs per
 architecture, and the sanitizer run.
 
 | Category | Rows per run | arm64 (6 runs) n / min / median / max | amd64, translated (6 runs) | arm64 ASan+UBSan (1 run) |
@@ -422,9 +426,9 @@ architecture, and the sanitizer run.
   timeout (3 s) or the leftover-process detection, and are reported as
   such.
 - **The sanitizer column includes ASan/LSan process-exit work.**
-- **Reconciliation of the earlier figure:** the M4 report quoted "180
+- **Reconciliation of an earlier figure:** an earlier summary gave "180
   observations, median 1.34 ms". That was 168 handled + 12 layer-isolation
-  rows pooled together. Split by category, those same pre-review logs give
+  rows pooled together. Split by category, the logs behind that summary, from before the section 14 fixes, give
   handled n=168, 0.35 / 1.34 / 10.78 ms, and layer isolation n=12,
   0.63 / 2.44 / 4.97 ms.
 
@@ -469,17 +473,18 @@ There are no timed waits, polling or liveness checks per message: the
 supervisor sleeps in `waitid()`.
 
 A before/after smoke check (`logs/m4/smoke.py`, not published):
-- Builds compared: the M3 commit `0fdf06b` and M4.
+- Builds compared: commit `0fdf06b` (before peer-failure handling) and the
+  build with peer-failure handling.
 - Configuration: 5 alternating rounds × 5,000 samples, sizes 64 B and
   64 KiB, handoff and crc, on each transport, arm64.
-- Result: M4/M3 median ratios between 0.989 and 1.032.
+- Result: after/before median ratios between 0.989 and 1.032.
 
 This rules out a severe regression only. It is a single uncontrolled run in
 a VM, not a performance result.
 
-## 14. M4 pre-publication review [NEW]
+## 14. Shutdown and output-handling corrections [NEW]
 
-Findings and corrections. All are in the published M4 commit. The gate in
+Findings and corrections. All are in commit `d556b20`. The gate in
 section 13 was re-run after these fixes, on arm64 and translated amd64, all
 exit 0.
 
@@ -538,10 +543,10 @@ exit 0.
 `rename()` publication is atomic within the file system, but it is not
 crash-durable.
 
-## 15. M5: experiment infrastructure and campaigns [NEW]
+## 15. Reproducible experiment infrastructure and initial campaigns [NEW]
 
-Executed on 2026-11-28 on the M5 working tree (M4 commit `d556b20` plus
-uncommitted M5 changes).
+Executed on 2026-11-28 on a working tree based on commit `d556b20`, plus the
+then-uncommitted experiment-infrastructure changes.
 
 ### Pre-campaign gate (arm64, `relaybench-dev:arm64-m3`, `logs/m5/validate.sh`)
 
@@ -644,17 +649,18 @@ regime at 64 B was:
 
 Cross-run medians of unpinned configurations can therefore reflect where the
 guest scheduler placed the two processes, rather than the transport or
-workload. M6 addressed this by basing the transport comparisons on pinned
-placements (section 16 and [results.md](results.md)).
+workload. The later analysis addresses this by basing the transport
+comparisons on pinned placements (section 16 and [results.md](results.md)).
 
-### M5 pre-publication review
+### Campaign identity and re-validation
 
 **Source identity.** The campaigns were recorded from a dirty working tree:
-Git `d556b20` plus the uncommitted M5 changes (`RB_GIT_DIRTY` in each
-manifest). They were not collected from a clean commit. The mapping to the
-published M5 commit is established by hashes:
+Git `d556b20` plus the uncommitted experiment-infrastructure changes
+(`RB_GIT_DIRTY` in each manifest). They were not collected from a clean
+commit. The mapping to the published commit `086f01c` is established by
+hashes:
 - Every file the runner hashes (`src/*`, `include/*`, `Makefile`) is
-  byte-identical in the M5 commit to the `source_sha256` recorded in all six
+  byte-identical in commit `086f01c` to the `source_sha256` recorded in all six
   manifests.
 - `tools/run_benchmarks.py` matches `runner_sha256`.
 - Every configuration file matches its `config_sha256`.
@@ -675,18 +681,18 @@ totals and analysis.
 manifest's binary, because `run` refuses otherwise, but a hand-edited
 `meta.json` would go unnoticed. Closing it in the runner would change the
 runner hash recorded in the manifests. The check is therefore enforced in
-the M6 analysis tool, which rejects any run whose binary differs from its
-campaign's. (M7 later added the check to the runner as well; see
+the analysis tool, which rejects any run whose binary differs from its
+campaign's. (The check was later added to the runner as well; see
 section 17.)
 
 **Privacy.** No host paths, hostnames, emails or credentials appear in the
 manifests, plans, configurations or `benchmarks/campaigns.json`. Argument
 vectors use repository-relative paths.
 
-## 16. M6: controlled campaigns and analysis [NEW]
+## 16. Controlled-placement experiments and analysis [NEW]
 
-**Campaigns.** The M6 campaigns used the M5 binary, rebuilt from the
-published commit `086f01c`: SHA-256 `702fdb0d…8495`, identical source
+**Campaigns.** These campaigns used the same binary as section 15, rebuilt
+from the published commit `086f01c`: SHA-256 `702fdb0d…8495`, identical source
 hashes. Every planned run was accepted, and `validate` reported 0 failed,
 0 missing and 0 invalid for each campaign.
 
@@ -697,7 +703,7 @@ hashes. Every planned run was accepted, and `validate` reported 0 failed,
 | `exp-b3-20261128T214011Z-e95576` | 30 / 30 | 90,000 |
 | `exp-tail2-20261128T214018Z-c6fc90` | 30 / 30 | 600,000 |
 
-Combined with M5 (195 runs, 2,490,000 observations), the analysis covers 9
+Combined with the initial campaigns in section 15 (195 runs, 2,490,000 observations), the analysis covers 9
 campaigns: **495 runs and 7,110,000 timed observations**. The pilot is
 excluded.
 
@@ -726,10 +732,10 @@ container, exit 0):
   match their recorded checksums.
 - No private paths or identifiers appear in its JSON files.
 
-**C and runner code:** unchanged since the M5 gate (section 15), so no C
+**C and runner code:** unchanged since the validation in section 15, so no C
 regression re-run was needed.
 
-## 17. M7: final validation and release [NEW]
+## 17. Release validation and cross-architecture CI [NEW]
 
 **Runner correction** (commit `66be1c3`):
 - `validate_completed()` now rejects a run whose `meta.json` binary hash

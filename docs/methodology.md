@@ -56,8 +56,7 @@ No hostnames or host paths are recorded.
 ## What one measurement is
 
 - **One timed sample:** one synchronous request/response round trip, i.e. one
-  `transport_exchange()` call, timed with `CLOCK_MONOTONIC` (see README,
-  *Measurement*).
+  `transport_exchange()` call, timed with `CLOCK_MONOTONIC`.
 - **Included in the sample:** the receiver's workload. Replies are verified
   after the clock stops.
 - **Per message size and run:** `WARMUPS` untimed exchanges, then `SAMPLES`
@@ -183,13 +182,14 @@ Definitions:
 | `exp-b-boundary` (optional) | shm, slot 64 KiB, 3 workloads | 65,535, 65,536, 65,537 B | 1,000 / 100 | 15 | 45,000 |
 | `exp-c` | pipe, socket, shm × copy × unpinned, same vCPU, different vCPUs | 64 B, 4 KiB, 64 KiB, 1 MiB | 1,000 / 100 | 45 | 180,000 |
 | `exp-tail` (optional) | pipe, socket, shm × copy; unpinned | 64 B, 64 KiB | 10,000 / 100 | 15 | 300,000 |
-| `exp-a2` (M6) | Experiment A at same vCPU 1 and at different vCPUs 1, 2 | 21 sizes | 2,000 / 100 | 90 | 3,780,000 |
-| `exp-b2` (M6) | Experiment B under both placements | 1 MiB | 1,000 / 100 | 150 | 150,000 |
-| `exp-b3` (M6) | boundary experiment under both placements | 65,535–65,537 B | 1,000 / 100 | 30 | 90,000 |
-| `exp-tail2` (M6) | tail subset under both placements | 64 B, 64 KiB | 10,000 / 100 | 30 | 600,000 |
+| `exp-a2` (pinned) | Experiment A at same vCPU 1 and at different vCPUs 1, 2 | 21 sizes | 2,000 / 100 | 90 | 3,780,000 |
+| `exp-b2` (pinned) | Experiment B under both placements | 1 MiB | 1,000 / 100 | 150 | 150,000 |
+| `exp-b3` (pinned) | boundary experiment under both placements | 65,535–65,537 B | 1,000 / 100 | 30 | 90,000 |
+| `exp-tail2` (pinned) | tail subset under both placements | 64 B, 64 KiB | 10,000 / 100 | 30 | 600,000 |
 
-**M6 cost estimate:** made from existing run durations before the M6
-campaigns started (about 15 minutes in total). It showed the specified
+**Cost estimate for the pinned follow-up campaigns** (`exp-a2`, `exp-b2`,
+`exp-b3`, `exp-tail2`): made from existing run durations before they
+started (about 15 minutes in total). It showed the specified
 sample counts were affordable, so they were not reduced.
 
 A one-repetition pilot (`benchmarks/configs/pilot.json`, 200 samples and 20

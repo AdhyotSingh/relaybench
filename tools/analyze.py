@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""RelayBench final analysis (M6). Python standard library only.
+"""RelayBench final analysis. Python standard library only.
 
     python3 tools/analyze.py [--results benchmarks/results] [--docs docs]
                              [--package benchmarks/published]

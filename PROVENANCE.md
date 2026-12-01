@@ -16,15 +16,16 @@ the course repository's Git history.
 
 | Component | Origin | Status |
 |---|---|---|
-| `src/crc32.c`, `include/crc32.h` | **Provided by the course staff** as starter code | Included unchanged; moved from the repository root into `src/` and `include/` in M2 (contents byte-identical, see below) |
-| `src/*.c`, `include/{benchmark,transport,workload,io,proc}.h` | M2–M3 refactor of the coursework `ipcbench.c`, plus new code | See below |
-| `Makefile` | Coursework implementation | Modified in M1 and M2–M3 |
+| `src/crc32.c`, `include/crc32.h` | **Provided by the course staff** as starter code | Included unchanged; moved from the repository root into `src/` and `include/` (contents byte-identical, see below) |
+| `src/*.c`, `include/{benchmark,transport,workload,io,proc}.h` | Modular refactor of the coursework `ipcbench.c`, plus new code | See below |
+| `Makefile` | Coursework implementation | Modified for the standalone build and the transport refactor |
 | `tests/shortio.c` | Coursework implementation | Unchanged |
-| `tests/test.py`, `tests/faults.py` (formerly `tests/shortio.py`) | Coursework implementation | Modified in M1, largely rewritten in M2–M3 |
-| `tests/protocol_test.c`, `tests/copy_evidence.py`, `tests/stale_mutation.py` | Written for RelayBench | New in M3 |
-| `tests/bounded.py`, `tests/crc_reference.py`, `tests/selftest.py`, `Dockerfile`, `.dockerignore`, `.gitignore`, `README.md`, `docs/validation.md`, this file | Written for RelayBench | New in M1 (`selftest.py` in M3); `crc_reference.py` path updated in M2 |
+| `tests/test.py`, `tests/faults.py` (formerly `tests/shortio.py`) | Coursework implementation | Modified for the bounded test harness, then largely rewritten with the transport refactor |
+| `tests/protocol_test.c`, `tests/copy_evidence.py`, `tests/stale_mutation.py` | Written for RelayBench | New, added with the receiver workloads |
+| `tests/bounded.py`, `tests/crc_reference.py`, `tests/selftest.py`, `Dockerfile`, `.dockerignore`, `.gitignore`, `README.md`, `docs/validation.md`, this file | Written for RelayBench | New, added with the standalone build (`selftest.py` with the receiver workloads); `crc_reference.py` path updated in the transport refactor |
 
-**M1 changes to coursework files:**
+**Standalone build and validation infrastructure (changes to coursework
+files, published in commit `7517fec`):**
 - **Makefile:** removed the `measure` and `report` targets, which depended on
   the excluded report generator and historical data layout. Added the
   `strict`, `crc-test`, `ipcbench-asan` and `sanitize` targets. The default
@@ -34,9 +35,10 @@ the course repository's Git history.
   `test.py` can test a different binary via the `IPCBENCH` variable. The test
   cases themselves are unchanged.
 
-No benchmark behavior was changed in M1.
+These changes did not affect benchmark behavior.
 
-**M2–M3 changes (published in commit `0fdf06b`):**
+**Transport architecture and receiver workloads (published in commit
+`0fdf06b`):**
 - The single coursework source file `ipcbench.c` was split into modules for
   the CLI, benchmark timing and verification, the transport lifecycle,
   stream transports, shared memory, receiver workloads, exact-length I/O and
@@ -47,7 +49,7 @@ No benchmark behavior was changed in M1.
   - the shared-memory mutex/condition-variable protocol
   - the timing loop
   - `SIGPIPE` handling and service cleanup on fatal client errors
-- New in M2–M3:
+- New:
   - a runtime-configurable shared-memory slot
   - the Unix domain socket transport
   - the `copy` workload, its separate verification path and seeded payloads
@@ -59,7 +61,8 @@ No benchmark behavior was changed in M1.
 - The payload source changed from `/dev/urandom` to a seeded deterministic
   generator.
 
-**M4 changes:** fail-stop peer-failure handling:
+**Process lifecycle and peer-failure handling (published in commit
+`d556b20`):**
 - a client supervisor thread that is the sole reaper of the service
 - `PR_SET_PDEATHSIG` with the fork-race check
 - robust shared-memory mutex handling
@@ -68,7 +71,8 @@ No benchmark behavior was changed in M1.
 - the deterministic peer-failure suite (`tests/peer_failure.py`) and the output-integrity tests (`tests/output_test.py`)
 - an extended test harness (grace period and orphan reaping)
 
-**M5 changes (published in commit `086f01c`):**
+**Reproducible experiment infrastructure (published in commit
+`086f01c`):**
 - CPU affinity options (`--client-cpu`, `--service-cpu`) with read-back
   verification
 - the experiment runner (`tools/run_benchmarks.py`,
@@ -80,7 +84,8 @@ No benchmark behavior was changed in M1.
 The raw measurements are not in Git. They were later published as an asset
 of the v1.0.0 release.
 
-**M6 changes (published in commit `a5f893b`):**
+**Controlled-placement experiments and analysis (published in commit
+`a5f893b`):**
 - the analysis tool (`tools/analyze.py`) and its tests
   (`tests/analysis_test.py`)
 - the controlled-placement configurations (`exp-a2`, `exp-b2`, `exp-b3`,
@@ -89,7 +94,7 @@ of the v1.0.0 release.
 - the curated data package (`benchmarks/published/`)
 - `docs/architecture.md`, `docs/results.md` and the rewritten README
 
-No C source changed in M6.
+No C source changed in this work.
 
 New files are written for RelayBench. `proc.c`, `transport.c`,
 `transport_shm.c`, `transport_fd.c`, `workload.c`, `benchmark.c` and
@@ -125,7 +130,7 @@ Permission to publish is not an open-source license. In particular, it does
 not give anyone else permission to copy, modify or redistribute the
 course-provided CRC-32 files.
 
-## Use of Development Tools
+## Development Tools
 
 AI-assisted development tools were used as part of the development process.
 
